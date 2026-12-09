@@ -86,3 +86,20 @@ index 7195b3def..460174f9d 100644
           (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE < 200112L \
               && defined(_XOPEN_SOURCE) && _XOPEN_SOURCE < 600))
  extern int __xpg_strerror_r(int, char *, size_t);
+diff --git a/src/java.base/unix/native/libjava/ProcessImpl_md.c b/src/java.base/unix/native/libjava/ProcessImpl_md.c
+--- a/src/java.base/unix/native/libjava/ProcessImpl_md.c
++++ b/src/java.base/unix/native/libjava/ProcessImpl_md.c
+@@ -717,6 +717,13 @@ Java_java_lang_ProcessImpl_forkAndExec(JNIEnv *env,
+     // Reset errno to protect against bogus error messages
+     errno = 0;
+ 
++#ifdef __ANDROID__
++    /* Android Bionic's posix_spawn() uses vfork() (CLONE_VM) and resets signal
++     * dispositions before exec(), clobbering ART libsigchain's shared SIGSEGV
++     * handler in the parent JVM process. Force fork() on Android. */
++    mode = MODE_FORK;
++#endif
++
+     if ((c = NEW(ChildStuff, 1)) == NULL) return -1;
+     c->argv = NULL;
+     c->envv = NULL;

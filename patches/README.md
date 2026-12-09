@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `0001` | [0001-build-android-toolchain.patch](0001-build-android-toolchain.patch) | Autoconf / Makefile 交叉编译与 Android/Clang 标志适配（`platform.m4`、`toolchain.m4`、`libraries.m4`、`JvmFlags.gmk` 等） |
 | `0002` | [0002-hotspot-android-bionic-aarch64.patch](0002-hotspot-android-bionic-aarch64.patch) | HotSpot VM 对 Android Bionic 与 AArch64 的适配（`os_linux.cpp`、`os_posix.cpp`、`aarch64_get_thread_helper`、`elfFile.hpp`） |
-| `0003` | [0003-jdk-jli-and-libjava-android.patch](0003-jdk-jli-and-libjava-android.patch) | 启动器库与核心库适配（`libjli/java_md.c` 路径解析、`jni_util_md.c`） |
+| `0003` | [0003-jdk-jli-and-libjava-android.patch](0003-jdk-jli-and-libjava-android.patch) | 启动器库与核心库适配（`libjli/java_md.c` 路径解析、`jni_util_md.c`、`ProcessImpl_md.c` 在 Android 强制使用 `MODE_FORK` 避免 Bionic `posix_spawn` 底层 `vfork` 破坏 ART `libsigchain` 的 `SIGSEGV` 处理器） |
 | `0004` | [0004-jdk-nio-disable-statx-on-android.patch](0004-jdk-nio-disable-statx-on-android.patch) | `UnixNativeDispatcher.c` 在 Android 上禁用 `statx` 探测并保留时间属性适配 |
 | `0005` | [0005-jdk-net-android-dns-and-ipv6.patch](0005-jdk-net-android-dns-and-ipv6.patch) | 网络与 DNS 适配（支持 `ext.net.resolvPath` 属性、绕过 `IPv6_supported` 探测异常与 `netinet/in.h` 头文件） |
 | `0006` | [0006-jdk-desktop-headless-android.patch](0006-jdk-desktop-headless-android.patch) | Headless AWT 适配（禁用 `libjsound`/`libsplashscreen`、`libfontmanager` 链接 `libawt_headless`、`/proc/self/maps` 定位库路径） |

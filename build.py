@@ -163,6 +163,11 @@ def verify_patches_applied(openjdk_dir: Path):
     unix_nio = (openjdk_dir / 'src' / 'java.base' / 'unix' / 'native' / 'libnio' / 'fs' / 'UnixNativeDispatcher.c').read_text(encoding='utf-8')
     if '#if defined(__linux__) && !defined(__ANDROID__)' not in unix_nio:
         raise RuntimeError('Patch verification failed: UnixNativeDispatcher.c statx guard missing')
+    process_md = (
+        openjdk_dir / 'src' / 'java.base' / 'unix' / 'native' / 'libjava' / 'ProcessImpl_md.c'
+    ).read_text(encoding='utf-8')
+    if 'mode = MODE_FORK;' not in process_md:
+        raise RuntimeError('Patch verification failed: ProcessImpl_md.c Android fork guard missing')
 
 
 def apply_patches(lock: dict):

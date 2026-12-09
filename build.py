@@ -147,23 +147,43 @@ def patches_digest(patches: list[Path]) -> str:
     return hasher.hexdigest()
 
 
+def verify_patches_applied(openjdk_dir: Path):
+    libs_m4 = (openjdk_dir / 'make' / 'autoconf' / 'libraries.m4').read_text(encoding='utf-8')
+    if 'NEEDS_LIB_ALSA=false' not in libs_m4 or 'NEEDS_LIB_ALSA=true' in libs_m4:
+        raise RuntimeError('Patch verification failed: make/autoconf/libraries.m4 was not patched')
+    unix_nio = (openjdk_dir / 'src' / 'java.base' / 'unix' / 'native' / 'libnio' / 'fs' / 'UnixNativeDispatcher.c').read_text(encoding='utf-8')
+    if '#if defined(__linux__) && !defined(__ANDROID__)' not in unix_nio:
+        raise RuntimeError('Patch verification failed: UnixNativeDispatcher.c statx guard missing')
+
+
 def apply_patches(lock: dict):
     openjdk_dir = SOURCES / 'openjdk'
     marker = openjdk_dir / '.patch-applied'
     patches = list_patches()
     patch_sha = patches_digest(patches)
     if marker.exists() and marker.read_text(encoding='utf-8').strip() == patch_sha:
-        print('OpenJDK patches already applied.', flush=True)
-        return
-    if marker.exists():
+        try:
+            verify_patches_applied(openjdk_dir)
+            print('OpenJDK patches already applied.', flush=True)
+            return
+        except RuntimeError:
+            print('Stale patch marker detected; re-extracting clean openjdk tree...', flush=True)
+            remove_tree(openjdk_dir, SOURCES)
+            fetch(lock)
+    elif marker.exists():
         print('Patches changed since last extract; re-extracting clean openjdk tree...', flush=True)
         remove_tree(openjdk_dir, SOURCES)
         fetch(lock)
+
+    # Isolate openjdk_dir as its own git root so `git apply` does not scope paths to the parent repo.
+    if not (openjdk_dir / '.git').exists():
+        run(['git', 'init', '-q'], cwd=openjdk_dir)
 
     for patch in patches:
         run(['git', 'apply', '--check', '--whitespace=nowarn', str(patch)], cwd=openjdk_dir)
         run(['git', 'apply', '--whitespace=nowarn', str(patch)], cwd=openjdk_dir)
         print('Applied', patch.name, 'cleanly.', flush=True)
+    verify_patches_applied(openjdk_dir)
     marker.write_text(patch_sha + '\n', encoding='utf-8')
 
 
@@ -346,6 +366,7 @@ def build_openjdk(
         '--with-jvm-features=-dtrace,-zero,-vm-structs,-epsilongc',
         '--with-debug-level=release',
         '--with-native-debug-symbols=none',
+        '--with-stdc++lib=dynamic',
         '--enable-headless-only=yes',
         '--disable-precompiled-headers',
         '--disable-warnings-as-errors',

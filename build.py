@@ -168,6 +168,12 @@ def verify_patches_applied(openjdk_dir: Path):
     ).read_text(encoding='utf-8')
     if 'mode = MODE_FORK;' not in process_md:
         raise RuntimeError('Patch verification failed: ProcessImpl_md.c Android fork guard missing')
+    syslookup_c = (
+        openjdk_dir / 'src' / 'java.base' / 'share' / 'native' / 'libsyslookup' / 'syslookup.c'
+    ).read_text(encoding='utf-8')
+    for sym in ('JNIEXPORT void setutxent(void)', 'JNIEXPORT void* getutxent(void)', 'JNIEXPORT void endutxent(void)'):
+        if sym not in syslookup_c:
+            raise RuntimeError(f'Patch verification failed: syslookup.c missing {sym}')
 
 
 def apply_patches(lock: dict):
@@ -589,6 +595,17 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
 
     toolchain_bin = ndk / 'toolchains' / 'llvm' / 'prebuilt' / host_tag() / 'bin'
     readelf = toolchain_bin / 'llvm-readelf'
+    nm = toolchain_bin / 'llvm-nm'
+
+    # Confirm libsyslookup.so exports Bionic-missing FFM POSIX/GNU symbols (e.g. for oshi-core-ffm).
+    syslookup_out = subprocess.check_output(
+        [str(nm), '-D', '--defined-only', str(jre_dir / 'lib' / 'libsyslookup.so')],
+        text=True,
+    )
+    syslookup_syms = {line.split()[-1].split('@')[0] for line in syslookup_out.splitlines() if line.strip()}
+    missing_utmpx = {'setutxent', 'getutxent', 'endutxent'} - syslookup_syms
+    if missing_utmpx:
+        raise RuntimeError(f'lib/libsyslookup.so missing exported utmpx stubs: {sorted(missing_utmpx)}')
     so_files = sorted(jre_dir.rglob('*.so'))
     internal_sonames = {p.name for p in so_files}
     allowed_needed = SYSTEM_ALLOWED_NEEDED | internal_sonames

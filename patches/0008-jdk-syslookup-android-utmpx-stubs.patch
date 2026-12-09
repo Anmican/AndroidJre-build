@@ -1,0 +1,24 @@
+diff --git a/src/java.base/share/native/libsyslookup/syslookup.c b/src/java.base/share/native/libsyslookup/syslookup.c
+--- a/src/java.base/share/native/libsyslookup/syslookup.c
++++ b/src/java.base/share/native/libsyslookup/syslookup.c
+@@ -34,4 +34,20 @@ DEF_STATIC_JNI_OnLoad
+ // Simple dummy function so this library appears as a normal library to tooling.
+ char* syslookup() {
+   return "syslookup";
+ }
++
++#ifdef __ANDROID__
++/* Android Bionic's <utmpx.h> maps setutxent/getutxent/endutxent to no-op
++ * setutent/getutent/endutent via compile-time __RENAME(), so libc.so does not
++ * export the *utxent symbols at runtime for FFM Linker.defaultLookup() (e.g.
++ * oshi-core-ffm). Export matching no-op stubs directly from libsyslookup.so. */
++JNIEXPORT void setutxent(void) {
++}
++
++JNIEXPORT void* getutxent(void) {
++  return NULL;
++}
++
++JNIEXPORT void endutxent(void) {
++}
++#endif

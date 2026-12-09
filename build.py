@@ -641,7 +641,7 @@ def package_jre(jre_dir: Path, manifest: dict):
             info.mode = 0o644
         return info
 
-    with tarfile.open(tar_path, 'w', format=tarfile.POSIX_FORMAT) as tar:
+    with tarfile.open(tar_path, 'w', format=tarfile.PAX_FORMAT) as tar:
         for item in sorted(jre_dir.rglob('*'), key=lambda p: p.relative_to(jre_dir).as_posix()):
             rel = item.relative_to(jre_dir).as_posix()
             tar.add(item, arcname=rel, recursive=False, filter=reset_tarinfo)

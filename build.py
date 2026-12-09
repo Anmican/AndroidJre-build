@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
@@ -123,7 +123,14 @@ def fetch(lock: dict, populate_missing_sha: bool = False) -> bool:
             remove_tree(staging, BUILD)
         staging.mkdir()
         with tarfile.open(archive) as source:
-            source.extractall(staging, filter='tar')
+            members = source
+            if name == 'openjdk':
+                # The images target does not build the OpenJDK regression tests.
+                members = (
+                    member for member in source
+                    if PurePosixPath(member.name).parts[1:2] != ('test',)
+                )
+            source.extractall(staging, members=members, filter='tar')
         children = list(staging.iterdir())
         if len(children) != 1 or not children[0].is_dir():
             raise RuntimeError(f'Unexpected archive layout for {name}')

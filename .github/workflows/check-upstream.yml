@@ -1,0 +1,38 @@
+name: Check Upstream JDK 25
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check latest Eclipse Temurin 25 release
+        id: upstream
+        run: python scripts/update_upstream.py --update
+      - name: Open PR when sources.lock.json updated
+        if: steps.upstream.outputs.updated == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: update jdk25u to ${{ steps.upstream.outputs.openjdk_tag }}"
+          branch: "chore/update-jdk-${{ steps.upstream.outputs.jdk_version }}"
+          delete-branch: true
+          title: "chore: update OpenJDK 25 to ${{ steps.upstream.outputs.openjdk_tag }}"
+          body: |
+            Detected a new Eclipse Temurin 25 LTS release: `${{ steps.upstream.outputs.temurin_release }}`.
+
+            - Upstream source tag: `openjdk/jdk25u` `${{ steps.upstream.outputs.openjdk_tag }}`
+            - Updated `sources.lock.json` (`jdk_version`, `temurin_release`, `commit`, `sha256`)
+
+            Please check that the `Android JRE 25` CI workflow passes cleanly before merging and tagging a new release.

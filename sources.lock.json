@@ -1,0 +1,73 @@
+{
+  "jdk_version": "25.0.5.1",
+  "temurin_release": "jdk-25.0.5.1+2",
+  "abi": "arm64-v8a",
+  "target": "aarch64-linux-android",
+  "api": 29,
+  "ndk_version": "28.2.13676358",
+  "modules": [
+    "java.base",
+    "java.compiler",
+    "java.datatransfer",
+    "java.desktop",
+    "java.instrument",
+    "java.logging",
+    "java.management",
+    "java.management.rmi",
+    "java.naming",
+    "java.net.http",
+    "java.prefs",
+    "java.rmi",
+    "java.scripting",
+    "java.se",
+    "java.security.jgss",
+    "java.security.sasl",
+    "java.sql",
+    "java.sql.rowset",
+    "java.transaction.xa",
+    "java.xml",
+    "java.xml.crypto",
+    "jdk.charsets",
+    "jdk.crypto.cryptoki",
+    "jdk.crypto.ec",
+    "jdk.dynalink",
+    "jdk.httpserver",
+    "jdk.incubator.vector",
+    "jdk.jdwp.agent",
+    "jdk.jfr",
+    "jdk.localedata",
+    "jdk.management",
+    "jdk.management.agent",
+    "jdk.management.jfr",
+    "jdk.naming.dns",
+    "jdk.naming.rmi",
+    "jdk.net",
+    "jdk.nio.mapmode",
+    "jdk.sctp",
+    "jdk.security.auth",
+    "jdk.security.jgss",
+    "jdk.unsupported",
+    "jdk.xml.dom",
+    "jdk.zipfs"
+  ],
+  "sources": {
+    "openjdk": {
+      "repo": "openjdk/jdk25u",
+      "ref": "jdk-25.0.5.1-ga",
+      "commit": "d748fac9683a445a8d76c40f132a83604df82efb",
+      "sha256": "44476f33204ccce3911008de11106ec680217d54caf5566695125e64ce7f3f02"
+    },
+    "freetype": {
+      "repo": "freetype/freetype",
+      "ref": "VER-2-15-0",
+      "commit": "37515cf56ba3349656049edbed89ffc6f6466f2d",
+      "sha256": "9efee8b0508e142f38d1c7e2e192d3e5041aa4bbf6c2ab1a901518211f76a914"
+    },
+    "cups": {
+      "repo": "OpenPrinting/cups",
+      "ref": "v2.4.21",
+      "commit": "e888cb5424610033d0a5b1f761d35fea82a8ea90",
+      "sha256": "a8184231724721a18916801e263711614ca8db2cd3094ab45b0b16255b450166"
+    }
+  }
+}

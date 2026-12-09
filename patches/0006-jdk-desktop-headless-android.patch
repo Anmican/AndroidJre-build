@@ -1,0 +1,86 @@
+diff --git a/make/modules/java.desktop/Lib.gmk b/make/modules/java.desktop/Lib.gmk
+index 1c4395048..81550eee4 100644
+--- a/make/modules/java.desktop/Lib.gmk
++++ b/make/modules/java.desktop/Lib.gmk
+@@ -79,6 +79,6 @@
+       LIBS_windows := advapi32.lib dsound.lib ole32.lib user32.lib winmm.lib, \
+   ))
+ 
+-  TARGETS += $(BUILD_LIBJSOUND)
++  # TARGETS += $(BUILD_LIBJSOUND)
+ endif
+ 
+diff --git a/make/modules/java.desktop/lib/ClientLibraries.gmk b/make/modules/java.desktop/lib/ClientLibraries.gmk
+index c9eb87fa7..0f266f40c 100644
+--- a/make/modules/java.desktop/lib/ClientLibraries.gmk
++++ b/make/modules/java.desktop/lib/ClientLibraries.gmk
+@@ -276,7 +276,7 @@ ifeq ($(ENABLE_HEADLESS_ONLY), false)
+       STATIC_LIB_EXCLUDE_OBJS := $(LIBSPLASHSCREEN_STATIC_LIB_EXCLUDE_OBJS), \
+   ))
+ 
+-  TARGETS += $(BUILD_LIBSPLASHSCREEN)
++  # TARGETS += $(BUILD_LIBSPLASHSCREEN)
+ endif
+ 
+ ################################################################################
+@@ -412,7 +412,7 @@ $(eval $(call SetupJdkLibrary, BUILD_LIBFONTMANAGER, \
+     LDFLAGS_aix := -Wl$(COMMA)-berok, \
+     JDK_LIBS := libawt java.base:libjava $(LIBFONTMANAGER_JDK_LIBS), \
+     JDK_LIBS_macosx := libawt_lwawt, \
+-    JDK_LIBS_unix := java.base:libjvm, \
++    JDK_LIBS_unix := java.base:libjvm libawt_headless, \
+     LIBS := $(LIBFONTMANAGER_LIBS), \
+     LIBS_unix := $(LIBM), \
+     LIBS_macosx := \
+diff --git a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c b/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
+index 356b52dfb..a41cb344b 100644
+--- a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
++++ b/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
+@@ -30,6 +30,7 @@
+ #include <jni.h>
+ #include <jni_util.h>
+ #include <jvm.h>
++#include <stdbool.h>
+ #include "gdefs.h"
+ 
+ #include <sys/param.h>
+@@ -95,6 +96,30 @@ JNIEXPORT jboolean JNICALL AWTIsHeadless() {
+   #define HEADLESS_PATH "/libawt_headless.so"
+ #endif
+ 
++static bool read_so_path_from_maps(const char* so_name, char* buf) {
++  FILE *fp = fopen("/proc/self/maps", "r");
++
++  if (!fp) {
++    return false;
++  }
++
++  char maps_buffer[2048];
++  while (fgets(maps_buffer, 2048, fp) != NULL) {
++    if (strstr(maps_buffer, so_name) == NULL) {
++      continue;
++    }
++
++    char *so_path = strchr(maps_buffer, '/');
++    so_path[strlen(so_path) - 1] = '\0'; // Cut trailing \n
++      strcpy(buf,so_path);
++    fclose(fp);
++    return true;
++  }
++
++  fclose(fp);
++  return false;
++}
++
+ jint
+ AWT_OnLoad(JavaVM *vm, void *reserved)
+ {
+@@ -135,7 +160,7 @@ AWT_OnLoad(JavaVM *vm, void *reserved)
+         /* Get address of this library and the directory containing it. */
+         dladdr((void *)AWT_OnLoad, &dlinfo);
+         if (realpath((char *)dlinfo.dli_fname, buf) == NULL) {
+-            perror((char *)dlinfo.dli_fname);
++            read_so_path_from_maps(dlinfo.dli_fname,buf);
+         }
+         len = strlen(buf);
+         p = strrchr(buf, '/');

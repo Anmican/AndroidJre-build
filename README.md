@@ -51,7 +51,7 @@ OpenJDK 25 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
    - 与桌面端职责划分一致：JRE 包内的 `libfreetype.so` 专供 OpenJDK `java.desktop` / `libfontmanager.so` 使用；Minecraft 本体调用的 FreeType 由启动器原生库分发侧按游戏版本提供，两边解耦、互不依赖。
 4. **使用 `jlink` 精简运行时，并显式保留 JLI Holder 预生成方法**
    - 剔除 `javac` / `bin/` / `jrt-fs.jar` / `ct.sym` / `lib/jexec` / `lib/jspawnhelper` 等开发工具与 Android 上不可用的子进程辅助程序，保留游戏、Mod（含 `java.instrument` Agent、`jdk.incubator.vector`、`jdk.jdwp.agent`、`jdk.jfr` 等）所需的完整运行期模块。
-   - 交叉编译下 `jlink` 必须显式传入 `--generate-jli-classes=@.../default_jli_trace.txt` 才能生成 `DirectMethodHandle$Holder` 等预生成方法（否则 LWJGL 3.4+ FFM 绑定会异常）；构建审计阶段会直接用 `javap` 检查产物中的 `DirectMethodHandle$Holder` 是否完整。
+   - 交叉编译时将 `--generate-jli-classes=@.../default_jli_trace.txt` 传给 `jlink`，预生成 `DirectMethodHandle$Holder` 等类的调用适配方法。构建审计使用宿主机 `jimage` 提取 `DirectMethodHandle$Holder.class` 并直接解析字节码方法表，无需为了审计而在最终产物中保留 `lib/jrt-fs.jar`。
 5. **不自带字体文件（无闭源 Lucida 字体）**
    - `java.desktop` 字体配置文件 [config/fontconfig.properties](config/fontconfig.properties) 直接映射至 Android 系统字体目录 `/system/fonts/`（如 `Roboto`、`NotoSerif`、`DroidSansMono` 与 `NotoSansCJK-Regular.ttc`）。
    - **包内不附带任何 `.ttf` / `.ttc` 字体文件**，彻底避免老版 OpenJDK 闭源 Lucida 字体的体积冗余与版权隐患。若在极少数魔改系统或极端定制 ROM 中系统字体路径完全缺失，调用 AWT `Font` 渲染的 Mod 可能会找不到物理字体；Minecraft 本体文字渲染走 LWJGL + FreeType，不受此配置影响。

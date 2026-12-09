@@ -8,9 +8,11 @@ from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
@@ -485,6 +487,53 @@ def parse_release(release_path: Path) -> dict[str, str]:
     return fields
 
 
+def parse_class_method_names(data: bytes) -> set[str]:
+    """Read declared method names from a JVM class file (JVMS §4.1)."""
+    magic, _minor, _major, cp_count = struct.unpack_from('>IHHH', data, 0)
+    if magic != 0xCAFEBABE:
+        raise RuntimeError(f'Invalid classfile magic: {hex(magic)}')
+    offset = 10
+    utf8: dict[int, str] = {}
+    index = 1
+    while index < cp_count:
+        tag = data[offset]
+        offset += 1
+        if tag == 1:  # CONSTANT_Utf8
+            length = struct.unpack_from('>H', data, offset)[0]
+            offset += 2
+            utf8[index] = data[offset:offset + length].decode('utf-8', 'replace')
+            offset += length
+        elif tag in (3, 4, 9, 10, 11, 12, 17, 18):
+            offset += 4
+        elif tag in (5, 6):  # Long / Double occupy two constant-pool entries
+            offset += 8
+            index += 1
+        elif tag in (7, 8, 16, 19, 20):
+            offset += 2
+        elif tag == 15:
+            offset += 3
+        else:
+            raise RuntimeError(f'Unknown constant-pool tag {tag} at index {index}')
+        index += 1
+
+    offset += 6  # access_flags, this_class, super_class
+    iface_count = struct.unpack_from('>H', data, offset)[0]
+    offset += 2 + 2 * iface_count
+    names: set[str] = set()
+    for _section in range(2):  # fields, then methods
+        count = struct.unpack_from('>H', data, offset)[0]
+        offset += 2
+        names = set()
+        for _ in range(count):
+            _access, name_idx, _desc_idx, attr_count = struct.unpack_from('>HHHH', data, offset)
+            offset += 8
+            names.add(utf8[name_idx])
+            for _ in range(attr_count):
+                _attr_name, attr_len = struct.unpack_from('>HI', data, offset)
+                offset += 6 + attr_len
+    return names
+
+
 def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
     for rel in REQUIRED_JRE_FILES:
         file_path = jre_dir / rel
@@ -509,13 +558,24 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
         raise RuntimeError(f'Missing modules in release: {missing_modules}')
 
     # Confirm DirectMethodHandle$Holder has pre-generated invoke* methods (FFM / MethodHandle).
-    javap = build_jdk / 'bin' / 'javap'
-    holder_out = subprocess.check_output(
-        [str(javap), '--system', str(jre_dir), 'java.lang.invoke.DirectMethodHandle$Holder'],
-        text=True,
-    )
-    if 'invokeStatic' not in holder_out or 'invokeSpecial' not in holder_out:
-        raise RuntimeError('DirectMethodHandle$Holder lacks pre-generated JLI methods!')
+    # Extract via build JDK's jimage and parse bytecode directly so we keep lib/jrt-fs.jar excluded.
+    jimage = build_jdk / 'bin' / 'jimage'
+    with tempfile.TemporaryDirectory(prefix='jre-jli-audit-') as audit_dir:
+        run([
+            jimage,
+            'extract',
+            '--dir', audit_dir,
+            '--include', 'glob:/java.base/java/lang/invoke/DirectMethodHandle$Holder.class',
+            jre_dir / 'lib' / 'modules',
+        ])
+        holder_class = (
+            Path(audit_dir) / 'java.base' / 'java' / 'lang' / 'invoke' / 'DirectMethodHandle$Holder.class'
+        )
+        if not holder_class.is_file():
+            raise RuntimeError('DirectMethodHandle$Holder.class missing from lib/modules')
+        methods = parse_class_method_names(holder_class.read_bytes())
+    if not {'invokeStatic', 'invokeSpecial'}.issubset(methods):
+        raise RuntimeError(f'DirectMethodHandle$Holder lacks pre-generated JLI methods: {sorted(methods)}')
 
     # Confirm statx patch took effect in libjava.so (Linux < 4.11 safety).
     libjava_bytes = (jre_dir / 'lib' / 'libjava.so').read_bytes()

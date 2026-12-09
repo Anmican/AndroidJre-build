@@ -19,7 +19,5 @@ foreach(dependency ZLIB BZIP2 PNG HARFBUZZ BROTLI)
     set(FT_DISABLE_${dependency} ON CACHE BOOL "" FORCE)
 endforeach()
 
-add_subdirectory("${FREETYPE_SOURCE_DIR}" freetype EXCLUDE_FROM_ALL)
+add_subdirectory("${FREETYPE_SOURCE_DIR}" freetype)
 set_target_properties(freetype PROPERTIES VERSION "" SOVERSION "")
-
-install(TARGETS freetype LIBRARY DESTINATION lib)

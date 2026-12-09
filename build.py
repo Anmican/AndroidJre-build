@@ -242,8 +242,9 @@ def build_freetype(ndk: Path, sdk: Path | None, api: int, jobs: int) -> Path:
     run([cmake, '--install', ft_build])
 
     so_path = ft_prefix / 'lib' / 'libfreetype.so'
-    if not so_path.is_file():
-        raise RuntimeError(f'Missing compiled libfreetype.so at {so_path}')
+    header_path = ft_prefix / 'include' / 'freetype2' / 'ft2build.h'
+    if not so_path.is_file() or not header_path.is_file():
+        raise RuntimeError(f'Missing compiled FreeType outputs under {ft_prefix}')
     return ft_prefix
 
 

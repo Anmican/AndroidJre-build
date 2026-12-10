@@ -106,4 +106,4 @@ python scripts/update_upstream.py --check
 
 ## 许可说明
 
-详情见 [THIRD-PARTY.md](THIRD-PARTY.md)。OpenJDK 遵循 **GPLv2 with Classpath Exception**，FreeType 遵循 **FTL / GPLv2**，CUPS 头文件遵循 **Apache-2.0**。
+本仓库自身的构建脚本与配置采用 [MIT 协议](LICENSE)开源；第三方上游源码与产物各自保留其原有许可证，详情见 [THIRD-PARTY.md](THIRD-PARTY.md)。OpenJDK 遵循 **GPLv2 with Classpath Exception**，FreeType 遵循 **FTL / GPLv2**，CUPS 头文件遵循 **Apache-2.0**。

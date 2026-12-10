@@ -13,8 +13,8 @@ jobs:
   check:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Check latest Eclipse Temurin 25 release
@@ -22,7 +22,7 @@ jobs:
         run: python scripts/update_upstream.py --update
       - name: Open PR when sources.lock.json updated
         if: steps.upstream.outputs.updated == 'true'
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore: update jdk25u to ${{ steps.upstream.outputs.openjdk_tag }}"

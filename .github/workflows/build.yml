@@ -52,9 +52,15 @@ jobs:
         with:
           path: .cache
           key: sources-${{ runner.os }}-${{ hashFiles('sources.lock.json') }}
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ steps.lock.outputs.artifact }}-ndk-${{ steps.lock.outputs.ndk }}
+          max-size: 1G
       - name: Build, audit and package JRE
         env:
           NDK_VERSION: ${{ steps.lock.outputs.ndk }}
+          CCACHE_COMPILERCHECK: content
         run: |
           python build.py \
             --ndk "$ANDROID_HOME/ndk/$NDK_VERSION" \

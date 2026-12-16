@@ -1,8 +1,7 @@
 diff --git a/src/java.base/unix/native/libjli/java_md.c b/src/java.base/unix/native/libjli/java_md.c
-index 0a61971b0..e6ce584ab 100644
 --- a/src/java.base/unix/native/libjli/java_md.c
 +++ b/src/java.base/unix/native/libjli/java_md.c
-@@ -576,7 +576,58 @@ const char*
+@@ -576,7 +576,58 @@
  SetExecname(char **argv)
  {
      char* exec_path = NULL;
@@ -62,19 +61,18 @@ index 0a61971b0..e6ce584ab 100644
      {
          const char* self = "/proc/self/exe";
          char buf[PATH_MAX+1];
-@@ -586,10 +637,6 @@ SetExecname(char **argv)
+@@ -585,10 +636,6 @@
+             buf[len] = '\0';            /* readlink(2) doesn't NUL terminate */
              exec_path = JLI_StringDup(buf);
          }
-     }
+-    }
 -#else /* !__linux__ */
 -    {
 -        /* Not implemented */
--    }
+     }
  #endif
  
-     if (exec_path == NULL) {
 diff --git a/src/java.base/unix/native/libjava/jni_util_md.c b/src/java.base/unix/native/libjava/jni_util_md.c
-index 7195b3def..460174f9d 100644
 --- a/src/java.base/unix/native/libjava/jni_util_md.c
 +++ b/src/java.base/unix/native/libjava/jni_util_md.c
 @@ -31,7 +31,7 @@
@@ -89,7 +87,7 @@ index 7195b3def..460174f9d 100644
 diff --git a/src/java.base/unix/native/libjava/ProcessImpl_md.c b/src/java.base/unix/native/libjava/ProcessImpl_md.c
 --- a/src/java.base/unix/native/libjava/ProcessImpl_md.c
 +++ b/src/java.base/unix/native/libjava/ProcessImpl_md.c
-@@ -717,6 +717,13 @@ Java_java_lang_ProcessImpl_forkAndExec(JNIEnv *env,
+@@ -694,6 +694,13 @@
      // Reset errno to protect against bogus error messages
      errno = 0;
  

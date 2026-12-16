@@ -1,39 +1,44 @@
 diff --git a/make/modules/java.desktop/Lib.gmk b/make/modules/java.desktop/Lib.gmk
-index 1c4395048..81550eee4 100644
 --- a/make/modules/java.desktop/Lib.gmk
 +++ b/make/modules/java.desktop/Lib.gmk
-@@ -79,6 +79,6 @@
-       LIBS_windows := advapi32.lib dsound.lib ole32.lib user32.lib winmm.lib, \
-   ))
+@@ -76,7 +76,7 @@
+ 
+   $(BUILD_LIBJSOUND): $(call FindLib, java.base, java)
  
 -  TARGETS += $(BUILD_LIBJSOUND)
-+  # TARGETS += $(BUILD_LIBJSOUND)
++  # No ALSA backend on Android.
+ 
  endif
  
-diff --git a/make/modules/java.desktop/lib/ClientLibraries.gmk b/make/modules/java.desktop/lib/ClientLibraries.gmk
-index c9eb87fa7..0f266f40c 100644
---- a/make/modules/java.desktop/lib/ClientLibraries.gmk
-+++ b/make/modules/java.desktop/lib/ClientLibraries.gmk
-@@ -276,7 +276,7 @@ ifeq ($(ENABLE_HEADLESS_ONLY), false)
-       STATIC_LIB_EXCLUDE_OBJS := $(LIBSPLASHSCREEN_STATIC_LIB_EXCLUDE_OBJS), \
+diff --git a/make/modules/java.desktop/lib/Awt2dLibraries.gmk b/make/modules/java.desktop/lib/Awt2dLibraries.gmk
+--- a/make/modules/java.desktop/lib/Awt2dLibraries.gmk
++++ b/make/modules/java.desktop/lib/Awt2dLibraries.gmk
+@@ -567,13 +567,13 @@
+     LDFLAGS_unix := -L$(INSTALL_LIBRARIES_HERE), \
+     LDFLAGS_aix := -Wl$(COMMA)-berok, \
+     LIBS := $(BUILD_LIBFONTMANAGER_FONTLIB), \
+-    LIBS_unix := -lawt -ljava -ljvm $(LIBM) $(LIBCXX), \
++    LIBS_unix := -lawt -lawt_headless -ljava -ljvm $(LIBM) $(LIBCXX), \
+     LIBS_macosx := -lawt_lwawt -framework CoreText -framework CoreFoundation -framework CoreGraphics, \
+     LIBS_windows := $(WIN_JAVA_LIB) advapi32.lib user32.lib gdi32.lib \
+         $(WIN_AWT_LIB), \
+ ))
+ 
+-$(BUILD_LIBFONTMANAGER): $(BUILD_LIBAWT)
++$(BUILD_LIBFONTMANAGER): $(BUILD_LIBAWT) $(BUILD_LIBAWT_HEADLESS)
+ 
+ ifeq ($(call isTargetOs, macosx), true)
+   $(BUILD_LIBFONTMANAGER): $(call FindLib, $(MODULE), awt_lwawt)
+@@ -821,7 +821,7 @@
+       LIBS_aix := -liconv, \
    ))
  
 -  TARGETS += $(BUILD_LIBSPLASHSCREEN)
-+  # TARGETS += $(BUILD_LIBSPLASHSCREEN)
- endif
++  # No splash screen on Android.
  
- ################################################################################
-@@ -412,7 +412,7 @@ $(eval $(call SetupJdkLibrary, BUILD_LIBFONTMANAGER, \
-     LDFLAGS_aix := -Wl$(COMMA)-berok, \
-     JDK_LIBS := libawt java.base:libjava $(LIBFONTMANAGER_JDK_LIBS), \
-     JDK_LIBS_macosx := libawt_lwawt, \
--    JDK_LIBS_unix := java.base:libjvm, \
-+    JDK_LIBS_unix := java.base:libjvm libawt_headless, \
-     LIBS := $(LIBFONTMANAGER_LIBS), \
-     LIBS_unix := $(LIBM), \
-     LIBS_macosx := \
+   ifeq ($(call isTargetOs, macosx), true)
+     $(BUILD_LIBSPLASHSCREEN): $(call FindLib, $(MODULE), osxapp)
 diff --git a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c b/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
-index 356b52dfb..a41cb344b 100644
 --- a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
 +++ b/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c
 @@ -30,6 +30,7 @@
@@ -44,7 +49,7 @@ index 356b52dfb..a41cb344b 100644
  #include "gdefs.h"
  
  #include <sys/param.h>
-@@ -95,6 +96,30 @@ JNIEXPORT jboolean JNICALL AWTIsHeadless() {
+@@ -98,6 +99,32 @@
    #define HEADLESS_PATH "/libawt_headless.so"
  #endif
  
@@ -62,8 +67,10 @@ index 356b52dfb..a41cb344b 100644
 +    }
 +
 +    char *so_path = strchr(maps_buffer, '/');
-+    so_path[strlen(so_path) - 1] = '\0'; // Cut trailing \n
-+      strcpy(buf,so_path);
++    if (!so_path) continue;
++    so_path[strcspn(so_path, "\n")] = '\0';
++    if (strlen(so_path) >= MAXPATHLEN) continue;
++    strcpy(buf, so_path);
 +    fclose(fp);
 +    return true;
 +  }
@@ -75,12 +82,15 @@ index 356b52dfb..a41cb344b 100644
  jint
  AWT_OnLoad(JavaVM *vm, void *reserved)
  {
-@@ -135,7 +160,7 @@ AWT_OnLoad(JavaVM *vm, void *reserved)
-         /* Get address of this library and the directory containing it. */
-         dladdr((void *)AWT_OnLoad, &dlinfo);
-         if (realpath((char *)dlinfo.dli_fname, buf) == NULL) {
--            perror((char *)dlinfo.dli_fname);
-+            read_so_path_from_maps(dlinfo.dli_fname,buf);
-         }
-         len = strlen(buf);
-         p = strrchr(buf, '/');
+@@ -119,7 +146,10 @@
+ #ifndef STATIC_BUILD
+     /* Get address of this library and the directory containing it. */
+     dladdr((void *)AWT_OnLoad, &dlinfo);
+-    realpath((char *)dlinfo.dli_fname, buf);
++    if (!realpath(dlinfo.dli_fname, buf) &&
++        !read_so_path_from_maps(dlinfo.dli_fname, buf)) {
++        return JNI_ERR;
++    }
+     len = strlen(buf);
+     p = strrchr(buf, '/');
+ #endif

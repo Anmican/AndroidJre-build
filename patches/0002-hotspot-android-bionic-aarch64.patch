@@ -1,8 +1,7 @@
 diff --git a/src/hotspot/os/linux/os_linux.cpp b/src/hotspot/os/linux/os_linux.cpp
-index 37173d992..697be5648 100644
 --- a/src/hotspot/os/linux/os_linux.cpp
 +++ b/src/hotspot/os/linux/os_linux.cpp
-@@ -212,6 +212,8 @@
+@@ -219,6 +219,8 @@
  // avoid this
  static bool suppress_primordial_thread_resolution = false;
  
@@ -11,16 +10,7 @@ index 37173d992..697be5648 100644
  // utility functions
  
  julong os::Linux::available_memory_in_container() {
-@@ -492,6 +494,8 @@ bool os::Linux::get_tick_information(CPUPerfTicks* pticks, int which_logical_cpu
-     #define SYS_gettid 224
-   #elif defined(__amd64__)
-     #define SYS_gettid 186
-+  #elif defined(__arm64__) || defined(__aarch64__)
-+    #define SYS_gettid 178
-   #else
-     #error "Define SYS_gettid for this architecture"
-   #endif
-@@ -675,6 +679,7 @@ void os::init_system_properties_values() {
+@@ -590,6 +592,7 @@
  // detecting pthread library
  
  void os::Linux::libpthread_init() {
@@ -28,17 +18,17 @@ index 37173d992..697be5648 100644
    // Save glibc and pthread version strings.
  #if !defined(_CS_GNU_LIBC_VERSION) || \
      !defined(_CS_GNU_LIBPTHREAD_VERSION)
-@@ -699,6 +704,9 @@ void os::Linux::libpthread_init() {
+@@ -613,6 +616,9 @@
+   str = (char *)malloc(n, mtInternal);
    confstr(_CS_GNU_LIBPTHREAD_VERSION, str, n);
    os::Linux::set_libpthread_version(str);
- #endif
++#endif
 +#else
 +  os::Linux::set_libpthread_version("NPTL");
-+#endif
+ #endif
  }
  
- /////////////////////////////////////////////////////////////////////////////
-@@ -1524,7 +1532,13 @@ int os::current_process_id() {
+@@ -1461,7 +1467,13 @@
  
  // This must be hard coded because it's the system's temporary
  // directory not the java application's temp directory, ala java.io.tmpdir.
@@ -53,10 +43,13 @@ index 37173d992..697be5648 100644
  
  // check if addr is inside libjvm.so
  bool os::address_is_in_vm(address addr) {
-@@ -1599,6 +1613,30 @@ bool os::dll_address_to_library_name(address addr, char* buf,
-   return false;
- }
- 
+@@ -1533,6 +1545,30 @@
+   }
+   buf[0] = '\0';
+   if (offset) *offset = -1;
++  return false;
++}
++
 +static bool read_so_path_from_maps(const char* so_name, char* buf, int buflen) {
 +  FILE *fp = fopen("/proc/self/maps", "r");
 +  assert(fp, "Failed to open /proc/self/maps");
@@ -78,13 +71,10 @@ index 37173d992..697be5648 100644
 +  }
 +
 +  fclose(fp);
-+  return false;
-+}
-+
- // Remember the stack's state. The Linux dynamic linker will change
- // the stack to 'executable' at most once, so we must safepoint only once.
- bool os::Linux::_stack_is_executable = false;
-@@ -1993,6 +2031,7 @@ void * os::Linux::dll_load_in_vmthread(const char *filename, char *ebuf,
+   return false;
+ }
+ 
+@@ -1900,6 +1936,7 @@
  }
  
  const char* os::Linux::dll_path(void* lib) {
@@ -92,7 +82,7 @@ index 37173d992..697be5648 100644
    struct link_map *lmap;
    const char* l_path = nullptr;
    assert(lib != nullptr, "dll_path parameter must not be null");
-@@ -2002,6 +2041,9 @@ const char* os::Linux::dll_path(void* lib) {
+@@ -1909,6 +1946,9 @@
      l_path = lmap->l_name;
    }
    return l_path;
@@ -102,7 +92,7 @@ index 37173d992..697be5648 100644
  }
  
  static unsigned count_newlines(const char* s) {
-@@ -2900,6 +2942,20 @@ void os::jvm_path(char *buf, jint buflen) {
+@@ -2776,6 +2816,20 @@
                                           CAST_FROM_FN_PTR(address, os::jvm_path),
                                           dli_fname, sizeof(dli_fname), nullptr);
    assert(ret, "cannot locate libjvm");
@@ -122,8 +112,8 @@ index 37173d992..697be5648 100644
 +#else // !__ANDROID__
    char *rp = nullptr;
    if (ret && dli_fname[0] != '\0') {
-     rp = os::realpath(dli_fname, buf, buflen);
-@@ -2944,6 +3000,7 @@ void os::jvm_path(char *buf, jint buflen) {
+     rp = os::Posix::realpath(dli_fname, buf, buflen);
+@@ -2841,6 +2895,7 @@
        }
      }
    }
@@ -131,7 +121,7 @@ index 37173d992..697be5648 100644
  
    strncpy(saved_jvm_path, buf, MAXPATHLEN);
    saved_jvm_path[MAXPATHLEN - 1] = '\0';
-@@ -3305,7 +3362,8 @@ void os::Linux::sched_getcpu_init() {
+@@ -3202,7 +3257,8 @@
    }
  
    if (sched_getcpu() == -1) {
@@ -141,7 +131,7 @@ index 37173d992..697be5648 100644
    }
  }
  
-@@ -5264,7 +5322,46 @@ bool os::is_thread_cpu_time_supported() {
+@@ -5452,7 +5508,46 @@
  // Linux doesn't yet have a (official) notion of processor sets,
  // so just return the system wide load average.
  int os::loadavg(double loadavg[], int nelem) {
@@ -190,10 +180,9 @@ index 37173d992..697be5648 100644
  
  // Get the default path to the core file
 diff --git a/src/hotspot/os/posix/os_posix.cpp b/src/hotspot/os/posix/os_posix.cpp
-index 0b514cd29..1d86766cc 100644
 --- a/src/hotspot/os/posix/os_posix.cpp
 +++ b/src/hotspot/os/posix/os_posix.cpp
-@@ -83,7 +83,9 @@
+@@ -75,7 +75,9 @@
  #include <sys/wait.h>
  #include <time.h>
  #include <unistd.h>
@@ -203,23 +192,23 @@ index 0b514cd29..1d86766cc 100644
  
  #ifdef __APPLE__
    #include <crt_externs.h>
-@@ -566,6 +568,7 @@ void os::Posix::print_load_average(outputStream* st) {
+@@ -480,6 +482,7 @@
  // unfortunately it does not work on macOS and Linux because the utx chain has no entry
  // for reboot at least on my test machines
  void os::Posix::print_uptime_info(outputStream* st) {
 +#ifndef __ANDROID__
    int bootsec = -1;
-   time_t currsec = time(nullptr);
+   int currsec = time(nullptr);
    struct utmpx* ent;
-@@ -580,6 +583,7 @@ void os::Posix::print_uptime_info(outputStream* st) {
+@@ -494,6 +497,7 @@
    if (bootsec != -1) {
-     os::print_dhm(st, "OS uptime:", currsec-bootsec);
+     os::print_dhm(st, "OS uptime:", (long) (currsec-bootsec));
    }
 +#endif
  }
  
  static void print_rlimit(outputStream* st, const char* msg,
-@@ -1306,7 +1310,7 @@ static bool _use_clock_monotonic_condattr = false;
+@@ -1244,7 +1248,7 @@
  // Determine what POSIX API's are present and do appropriate
  // configuration.
  void os::Posix::init(void) {
@@ -227,8 +216,8 @@ index 0b514cd29..1d86766cc 100644
 +#if defined(_ALLBSD_SOURCE) && !defined(ANDROID)
    clock_tics_per_sec = CLK_TCK;
  #else
-   clock_tics_per_sec = checked_cast<int>(sysconf(_SC_CLK_TCK));
-@@ -2025,11 +2029,31 @@ int os::fork_and_exec(const char* cmd) {
+   clock_tics_per_sec = sysconf(_SC_CLK_TCK);
+@@ -1953,11 +1957,31 @@
    const char* argv[4] = {"sh", "-c", cmd, nullptr};
    pid_t pid = -1;
    char** env = os::get_environ();
@@ -260,7 +249,7 @@ index 0b514cd29..1d86766cc 100644
      int status;
      // Wait for the child process to exit.  This returns immediately if
      // the child has already exited. */
-@@ -2054,9 +2078,11 @@ int os::fork_and_exec(const char* cmd) {
+@@ -1982,9 +2006,11 @@
        // Unknown exit code; pass it through
        return status;
      }
@@ -273,7 +262,6 @@ index 0b514cd29..1d86766cc 100644
  }
  
 diff --git a/src/hotspot/os_cpu/linux_aarch64/javaThread_linux_aarch64.hpp b/src/hotspot/os_cpu/linux_aarch64/javaThread_linux_aarch64.hpp
-index c6e012ecf..d4f956756 100644
 --- a/src/hotspot/os_cpu/linux_aarch64/javaThread_linux_aarch64.hpp
 +++ b/src/hotspot/os_cpu/linux_aarch64/javaThread_linux_aarch64.hpp
 @@ -47,6 +47,8 @@
@@ -287,41 +275,35 @@ index c6e012ecf..d4f956756 100644
  
  #endif // OS_CPU_LINUX_AARCH64_JAVATHREAD_LINUX_AARCH64_HPP
 diff --git a/src/hotspot/os_cpu/linux_aarch64/threadLS_linux_aarch64.S b/src/hotspot/os_cpu/linux_aarch64/threadLS_linux_aarch64.S
-index 451c13773..deab716bd 100644
 --- a/src/hotspot/os_cpu/linux_aarch64/threadLS_linux_aarch64.S
 +++ b/src/hotspot/os_cpu/linux_aarch64/threadLS_linux_aarch64.S
-@@ -22,6 +22,7 @@
- 
- #include "defs.S.inc"
+@@ -19,6 +19,7 @@
+ // or visit www.oracle.com if you need additional information or have any
+ // questions.
  
 +#ifndef __ANDROID__
          // JavaThread::aarch64_get_thread_helper()
          //
          // Return the current thread pointer in x0.
-@@ -44,6 +45,7 @@ DECLARE_FUNC(_ZN10JavaThread25aarch64_get_thread_helperEv):
-         ret
+@@ -44,3 +45,4 @@
+ 	ret
  
-         .size _ZN10JavaThread25aarch64_get_thread_helperEv, .-_ZN10JavaThread25aarch64_get_thread_helperEv
+ 	.size _ZN10JavaThread25aarch64_get_thread_helperEv, .-_ZN10JavaThread25aarch64_get_thread_helperEv
 +#endif
- 
- /* Emit .note.gnu.property section in case of PAC or BTI being enabled.
-  * For more details see "ELF for the Arm(R) 64-bit Architecture (AArch64)".
 diff --git a/src/hotspot/share/utilities/elfFile.hpp b/src/hotspot/share/utilities/elfFile.hpp
-index 0caafc764..04a9101a7 100644
 --- a/src/hotspot/share/utilities/elfFile.hpp
 +++ b/src/hotspot/share/utilities/elfFile.hpp
-@@ -47,8 +47,10 @@ typedef Elf64_Phdr      Elf_Phdr;
+@@ -47,7 +47,9 @@
  typedef Elf64_Sym       Elf_Sym;
  
  #if !defined(_ALLBSD_SOURCE) || defined(__APPLE__)
 +#ifndef ELF_ST_TYPE
  #define ELF_ST_TYPE ELF64_ST_TYPE
- #endif
 +#endif
+ #endif
  
  #else
- 
-@@ -62,7 +64,7 @@ typedef Elf32_Shdr      Elf_Shdr;
+@@ -62,7 +64,7 @@
  typedef Elf32_Phdr      Elf_Phdr;
  typedef Elf32_Sym       Elf_Sym;
  

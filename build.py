@@ -169,12 +169,6 @@ def verify_patches_applied(openjdk_dir: Path):
     ).read_text(encoding='utf-8')
     if 'mode = MODE_FORK;' not in process_md:
         raise RuntimeError('Patch verification failed: ProcessImpl_md.c Android fork guard missing')
-    syslookup_c = (
-        openjdk_dir / 'src' / 'java.base' / 'share' / 'native' / 'libsyslookup' / 'syslookup.c'
-    ).read_text(encoding='utf-8')
-    for sym in ('JNIEXPORT void setutxent(void)', 'JNIEXPORT void* getutxent(void)', 'JNIEXPORT void endutxent(void)'):
-        if sym not in syslookup_c:
-            raise RuntimeError(f'Patch verification failed: syslookup.c missing {sym}')
 
 
 def apply_patches(lock: dict):
@@ -546,7 +540,7 @@ def parse_class_method_names(data: bytes) -> set[str]:
     return names
 
 
-def audit_runtime_features(jre_dir: Path, build_jdk: Path, toolchain_bin: Path):
+def audit_runtime_features(jre_dir: Path, build_jdk: Path):
     """Check the JLI generation and native patches used by this branch."""
     # Confirm DirectMethodHandle$Holder has pre-generated invoke* methods (FFM / MethodHandle).
     # Extract via build JDK's jimage and parse bytecode directly so we keep lib/jrt-fs.jar excluded.
@@ -568,22 +562,10 @@ def audit_runtime_features(jre_dir: Path, build_jdk: Path, toolchain_bin: Path):
     if not {'invokeStatic', 'invokeSpecial'}.issubset(methods):
         raise RuntimeError(f'DirectMethodHandle$Holder lacks pre-generated JLI methods: {sorted(methods)}')
 
-    # Confirm statx patch took effect in libjava.so (Linux < 4.11 safety).
-    libjava_bytes = (jre_dir / 'lib' / 'libjava.so').read_bytes()
-    if b'statx' in libjava_bytes:
-        raise RuntimeError('lib/libjava.so still contains statx reference!')
-
-    nm = toolchain_bin / 'llvm-nm'
-
-    # Confirm libsyslookup.so exports Bionic-missing FFM POSIX/GNU symbols (e.g. for oshi-core-ffm).
-    syslookup_out = subprocess.check_output(
-        [str(nm), '-D', '--defined-only', str(jre_dir / 'lib' / 'libsyslookup.so')],
-        text=True,
-    )
-    syslookup_syms = {line.split()[-1].split('@')[0] for line in syslookup_out.splitlines() if line.strip()}
-    missing_utmpx = {'setutxent', 'getutxent', 'endutxent'} - syslookup_syms
-    if missing_utmpx:
-        raise RuntimeError(f'lib/libsyslookup.so missing exported utmpx stubs: {sorted(missing_utmpx)}')
+    # Confirm statx patch took effect in libnio.so (Linux < 4.11 safety).
+    libnio_bytes = (jre_dir / 'lib' / 'libnio.so').read_bytes()
+    if b'\x00statx\x00' in libnio_bytes:
+        raise RuntimeError('lib/libnio.so still contains statx reference!')
 
 
 def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
@@ -610,7 +592,7 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
         raise RuntimeError(f'Missing modules in release: {missing_modules}')
 
     toolchain_bin = ndk / 'toolchains' / 'llvm' / 'prebuilt' / host_tag() / 'bin'
-    audit_runtime_features(jre_dir, build_jdk, toolchain_bin)
+    audit_runtime_features(jre_dir, build_jdk)
     readelf = toolchain_bin / 'llvm-readelf'
 
     so_files = sorted(jre_dir.rglob('*.so'))

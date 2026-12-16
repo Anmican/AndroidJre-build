@@ -2,9 +2,10 @@ name: Android JRE
 
 on:
   push:
-    branches: [main]
-    tags: ['25.*-android.*']
+    branches: [jre21]
+    tags: ['21.*-android.*']
   pull_request:
+    branches: [jre21]
 
 permissions:
   contents: read

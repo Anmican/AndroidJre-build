@@ -41,40 +41,6 @@ diff --git a/make/autoconf/platform.m4 b/make/autoconf/platform.m4
      *darwin*)
        VAR_OS=macosx
        VAR_OS_TYPE=unix
-diff --git a/make/autoconf/toolchain.m4 b/make/autoconf/toolchain.m4
---- a/make/autoconf/toolchain.m4
-+++ b/make/autoconf/toolchain.m4
-@@ -934,8 +934,8 @@
-         UTIL_REQUIRE_PROGS(BUILD_CC, clang)
-         UTIL_REQUIRE_PROGS(BUILD_CXX, clang++)
-       else
--        UTIL_REQUIRE_PROGS(BUILD_CC, cc gcc)
--        UTIL_REQUIRE_PROGS(BUILD_CXX, CC g++)
-+        UTIL_REQUIRE_PROGS(BUILD_CC, clang gcc)
-+        UTIL_REQUIRE_PROGS(BUILD_CXX, clang++ g++)
-       fi
-       UTIL_LOOKUP_PROGS(BUILD_NM, nm gcc-nm)
-       UTIL_LOOKUP_PROGS(BUILD_AR, ar gcc-ar lib)
-@@ -950,11 +950,14 @@
- 
-     PATH="$OLDPATH"
- 
--    TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CC, [BuildC])
--    TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CXX, [BuildC++])
--    TOOLCHAIN_PREPARE_FOR_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_], [build ])
--    TOOLCHAIN_EXTRACT_LD_VERSION(BUILD_LD, [build linker])
--    TOOLCHAIN_PREPARE_FOR_LD_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_])
-+    # xandroid
-+    if test "x$OPENJDK_BUILD_OS" != "xlinux"; then
-+      TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CC, [BuildC])
-+      TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CXX, [BuildC++])
-+      TOOLCHAIN_PREPARE_FOR_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_], [build ])
-+      TOOLCHAIN_EXTRACT_LD_VERSION(BUILD_LD, [build linker])
-+      TOOLCHAIN_PREPARE_FOR_LD_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_])
-+    fi
-   else
-     # If we are not cross compiling, use the normal target compilers for
-     # building the build platform executables.
 diff --git a/make/conf/branding.conf b/make/conf/branding.conf
 --- a/make/conf/branding.conf
 +++ b/make/conf/branding.conf

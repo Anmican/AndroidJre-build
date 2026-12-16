@@ -87,3 +87,13 @@ diff --git a/make/conf/branding.conf b/make/conf/branding.conf
  JDK_RC_PLATFORM_NAME=Platform
  COMPANY_NAME=N/A
  HOTSPOT_VM_DISTRO="OpenJDK"
+diff --git a/make/hotspot/lib/JvmMapfile.gmk b/make/hotspot/lib/JvmMapfile.gmk
+--- a/make/hotspot/lib/JvmMapfile.gmk
++++ b/make/hotspot/lib/JvmMapfile.gmk
+@@ -55,4 +55,5 @@
+ ifeq ($(call isTargetOs, linux), true)
+-  DUMP_SYMBOLS_CMD := $(NM) $(NMFLAGS) --defined-only *$(OBJ_SUFFIX)
++  # Local vtables cannot be exported by the Android linker.
++  DUMP_SYMBOLS_CMD := $(NM) $(NMFLAGS) --defined-only --extern-only *$(OBJ_SUFFIX)
+   ifneq ($(FILTER_SYMBOLS_PATTERN), )
+     FILTER_SYMBOLS_PATTERN := $(FILTER_SYMBOLS_PATTERN)|

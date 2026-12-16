@@ -18,7 +18,7 @@
 
 | 编号 | 文件 | 职责范围 |
 | --- | --- | --- |
-| `0001` | [0001-build-android-toolchain.patch](0001-build-android-toolchain.patch) | Autoconf / Makefile 交叉编译与 Android/Clang 标志适配（`platform.m4`、`toolchain.m4`、`libraries.m4` 等） |
+| `0001` | [0001-build-android-toolchain.patch](0001-build-android-toolchain.patch) | Autoconf / Makefile 交叉编译与 Android/Clang 标志适配（`platform.m4`、`toolchain.m4`、`libraries.m4` 等），并在 `JvmMapfile.gmk` 中仅收集已定义的外部符号，避免将局部虚表写入 `libjvm.so` 的导出表 |
 | `0002` | [0002-hotspot-android-bionic-aarch64.patch](0002-hotspot-android-bionic-aarch64.patch) | HotSpot VM 对 Android Bionic 与 AArch64 的适配（`os_linux.cpp`、`os_posix.cpp`、`aarch64_get_thread_helper`、`elfFile.hpp`） |
 | `0003` | [0003-jdk-jli-and-libjava-android.patch](0003-jdk-jli-and-libjava-android.patch) | OpenJDK 的 JLI 与核心库适配（`libjli/java_md.c` 路径解析、`jni_util_md.c`、`ProcessImpl_md.c` 在 Android 强制使用 `MODE_FORK` 避免 Bionic `posix_spawn` 底层 `vfork` 破坏 ART `libsigchain` 的 `SIGSEGV` 处理器） |
 | `0004` | [0004-jdk-nio-disable-statx-on-android.patch](0004-jdk-nio-disable-statx-on-android.patch) | `UnixNativeDispatcher.c` 在 Android 上禁用 `statx` 探测 |

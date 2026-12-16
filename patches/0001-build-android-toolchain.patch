@@ -26,19 +26,6 @@ index 1d9c4971c..ffd442b64 100644
    elif test "x$OPENJDK_TARGET_OS" = xmacosx; then
      CFLAGS_OS_DEF_JVM="-D_ALLBSD_SOURCE -D_DARWIN_C_SOURCE -D_XOPEN_SOURCE"
      CFLAGS_OS_DEF_JDK="-D_ALLBSD_SOURCE -D_DARWIN_UNLIMITED_SELECT"
-@@ -806,12 +800,6 @@ AC_DEFUN([FLAGS_SETUP_CFLAGS_CPU_DEP],
-     fi
-   fi
- 
--  if test "x$TOOLCHAIN_TYPE" = xgcc; then
--    # This flag is required since GCC 6 as undefined behavior in OpenJDK code
--    # runs afoul of the more aggressive versions of this optimization.
--    $1_TOOLCHAIN_CFLAGS="-fno-lifetime-dse"
--  fi
--
-   if test "x$TOOLCHAIN_TYPE" = xmicrosoft; then
-     REPRODUCIBLE_CFLAGS="-experimental:deterministic"
-     FLAGS_COMPILER_CHECK_ARGUMENTS(ARGUMENT: [${REPRODUCIBLE_CFLAGS}],
 diff --git a/make/autoconf/lib-freetype.m4 b/make/autoconf/lib-freetype.m4
 index 8d524c8c8..5399a8bd7 100644
 --- a/make/autoconf/lib-freetype.m4
@@ -105,54 +92,6 @@ index 28aea489f..23966251b 100644
      *darwin*)
        VAR_OS=macosx
        VAR_OS_TYPE=unix
-diff --git a/make/autoconf/toolchain.m4 b/make/autoconf/toolchain.m4
-index f3ef44d38..84c4b635f 100644
---- a/make/autoconf/toolchain.m4
-+++ b/make/autoconf/toolchain.m4
-@@ -35,10 +35,10 @@
- m4_include([toolchain_microsoft.m4])
- 
- # All valid toolchains, regardless of platform (used by help.m4)
--VALID_TOOLCHAINS_all="gcc clang microsoft"
-+VALID_TOOLCHAINS_all="clang gcc microsoft"
- 
- # These toolchains are valid on different platforms
--VALID_TOOLCHAINS_linux="gcc clang"
-+VALID_TOOLCHAINS_linux="clang gcc"
- VALID_TOOLCHAINS_macosx="clang"
- VALID_TOOLCHAINS_aix="clang"
- VALID_TOOLCHAINS_windows="microsoft"
-@@ -871,8 +871,8 @@ AC_DEFUN_ONCE([TOOLCHAIN_SETUP_BUILD_COMPILERS],
-         UTIL_REQUIRE_PROGS(BUILD_CC, clang)
-         UTIL_REQUIRE_PROGS(BUILD_CXX, clang++)
-       else
--        UTIL_REQUIRE_PROGS(BUILD_CC, cc gcc)
--        UTIL_REQUIRE_PROGS(BUILD_CXX, CC g++)
-+        UTIL_REQUIRE_PROGS(BUILD_CC, clang gcc)
-+        UTIL_REQUIRE_PROGS(BUILD_CXX, clang++ g++)
-       fi
-       UTIL_LOOKUP_PROGS(BUILD_NM, nm gcc-nm)
-       UTIL_LOOKUP_PROGS(BUILD_AR, ar gcc-ar lib)
-@@ -887,11 +887,14 @@ AC_DEFUN_ONCE([TOOLCHAIN_SETUP_BUILD_COMPILERS],
- 
-     PATH="$OLDPATH"
- 
--    TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CC, [BuildC])
--    TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CXX, [BuildC++])
--    TOOLCHAIN_PREPARE_FOR_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_], [build ])
--    TOOLCHAIN_EXTRACT_LD_VERSION(BUILD_LD, [build linker])
--    TOOLCHAIN_PREPARE_FOR_LD_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_])
-+    # xandroid
-+    if test "x$OPENJDK_BUILD_OS" != "xlinux"; then
-+      TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CC, [BuildC])
-+      TOOLCHAIN_EXTRACT_COMPILER_VERSION(BUILD_CXX, [BuildC++])
-+      TOOLCHAIN_PREPARE_FOR_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_], [build ])
-+      TOOLCHAIN_EXTRACT_LD_VERSION(BUILD_LD, [build linker])
-+      TOOLCHAIN_PREPARE_FOR_LD_VERSION_COMPARISONS([BUILD_], [OPENJDK_BUILD_])
-+    fi
-   else
-     # If we are not cross compiling, use the normal target compilers for
-     # building the build platform executables.
 diff --git a/make/common/JdkNativeCompilation.gmk b/make/common/JdkNativeCompilation.gmk
 index 0285669ff..21b0d31eb 100644
 --- a/make/common/JdkNativeCompilation.gmk
@@ -219,26 +158,10 @@ diff --git a/make/data/hotspot-symbols/version-script-clang.txt b/make/data/hots
 index 351d64fdd..08ab416cd 100644
 --- a/make/data/hotspot-symbols/version-script-clang.txt
 +++ b/make/data/hotspot-symbols/version-script-clang.txt
-@@ -3,6 +3,5 @@ SUNWprivate_1.1 {
+@@ -3,6 +3,2 @@ SUNWprivate_1.1 {
      *;
- 
-   local:
--    _fini;
--    _init;
-+    *;
- };
-diff --git a/make/data/hotspot-symbols/version-script-gcc.txt b/make/data/hotspot-symbols/version-script-gcc.txt
-index 29578bf7c..568fe6375 100644
---- a/make/data/hotspot-symbols/version-script-gcc.txt
-+++ b/make/data/hotspot-symbols/version-script-gcc.txt
-@@ -2,10 +2,4 @@ SUNWprivate_1.1 {
-   global:
-     *;
- 
+-
 -  local:
--    __bss_start;
--    _edata;
--    _end;
 -    _fini;
 -    _init;
  };

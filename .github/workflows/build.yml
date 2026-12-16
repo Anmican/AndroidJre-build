@@ -44,7 +44,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            autoconf unzip zip zstd \
+            autoconf clang lld unzip zip zstd \
             libx11-dev libxext-dev libxrender-dev libxrandr-dev \
             libxtst-dev libxt-dev libfontconfig1-dev libasound2-dev
           sdkmanager "ndk;$NDK_VERSION" "cmake;3.22.1"
@@ -93,4 +93,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" release/* --verify-tag --title "$RELEASE_TAG" --generate-notes
+          gh release create "$RELEASE_TAG" release/* --verify-tag --title "JRE ${RELEASE_TAG%%.*} · $RELEASE_TAG" --generate-notes

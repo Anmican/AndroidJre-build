@@ -44,11 +44,14 @@ OpenJDK 25 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
 
 ## 发布
 
+[查看 JRE 25 的全部发布版本](https://github.com/Anmican/AndroidJre-build/releases?q=tag%3A25)
+
 [构建工作流](.github/workflows/build.yml) 在推送到 `jre25` 或向该分支提交 PR 时构建并审计产物。推送 `25.*-android.*` 标签时，工作流校验标签前缀与锁文件中的 `jdk_version` 一致后发布 GitHub Release。
 
 ## 本地构建与验证
 
-- 完整交叉编译需在 **Linux x86_64** 宿主机执行（依赖 OpenJDK `configure` / `make`、GCC 宿主编译器、X11/fontconfig 编译期头文件、`zstd` 与 JDK 25）。
+- 完整交叉编译需在 **Linux x86_64** 宿主机执行（依赖 OpenJDK `configure` / `make`、宿主 Clang/Clang++ 和 LLD、X11/fontconfig 编译期头文件、`zstd` 与 JDK 25）。
+- Android 目标使用 NDK 自带的 Clang。若已安装 `ccache`，构建脚本会启用 OpenJDK 的编译缓存。
 - 在 Windows / Linux 均可先执行源码拉取校验与补丁检查：
 
 ```sh

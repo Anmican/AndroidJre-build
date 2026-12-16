@@ -333,15 +333,10 @@ def build_openjdk(
     overlay = prepare_include_overlay()
     dummy_libs = create_dummy_libs(toolchain_bin)
 
-    env = os.environ.copy()
-    env['ANDROID_TARGET'] = target
-    env['ANDROID_REAL_CC'] = str(toolchain_bin / f'{target}{api}-clang')
-    env['ANDROID_REAL_CXX'] = str(toolchain_bin / f'{target}{api}-clang++')
-
-    wrapped_cc = ROOT / 'scripts' / 'wrapped-clang.sh'
-    wrapped_cxx = ROOT / 'scripts' / 'wrapped-clang++.sh'
-    os.chmod(wrapped_cc, 0o755)
-    os.chmod(wrapped_cxx, 0o755)
+    # OpenJDK requires an executable path for CC/CXX. The NDK entry points
+    # select the target triple and Android API for both compile and link.
+    cc = toolchain_bin / f'{target}{api}-clang'
+    cxx = toolchain_bin / f'{target}{api}-clang++'
 
     cflags = ' '.join([
         '-DANDROID',
@@ -377,7 +372,8 @@ def build_openjdk(
         str(SOURCES / 'openjdk' / 'configure'),
         f'--openjdk-target={target}',
         '--build=x86_64-unknown-linux-gnu',
-        '--with-toolchain-type=gcc',
+        '--with-toolchain-type=clang',
+        '--enable-ccache' if shutil.which('ccache') else '--disable-ccache',
         f'--with-devkit={toolchain_root}',
         f'--with-sysroot={sysroot}',
         f'--with-boot-jdk={boot_jdk}',
@@ -403,19 +399,19 @@ def build_openjdk(
         f'--with-extra-cflags={cflags}',
         f'--with-extra-cxxflags={cxxflags}',
         f'--with-extra-ldflags={ldflags}',
-        f'CC={wrapped_cc}',
-        f'CXX={wrapped_cxx}',
+        f'CC={cc}',
+        f'CXX={cxx}',
         f'AR={toolchain_bin / "llvm-ar"}',
         f'NM={toolchain_bin / "llvm-nm"}',
         f'OBJCOPY={toolchain_bin / "llvm-objcopy"}',
         f'OBJDUMP={toolchain_bin / "llvm-objdump"}',
         f'READELF={toolchain_bin / "llvm-readelf"}',
         f'STRIP={toolchain_bin / "llvm-strip"}',
-        'BUILD_CC=/usr/bin/gcc',
-        'BUILD_CXX=/usr/bin/g++',
+        'BUILD_CC=/usr/bin/clang',
+        'BUILD_CXX=/usr/bin/clang++',
     ]
-    run(configure_args, cwd=jdk_build_dir, env=env)
-    run(['make', f'JOBS={jobs}', 'images'], cwd=jdk_build_dir, env=env)
+    run(configure_args, cwd=jdk_build_dir)
+    run(['make', f'JOBS={jobs}', 'images'], cwd=jdk_build_dir)
     return jdk_build_dir
 
 
@@ -631,6 +627,8 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
         if unexpected:
             raise RuntimeError(f'Unexpected DT_NEEDED in {so_file.relative_to(jre_dir)}: {sorted(unexpected)}')
         rel = so_file.relative_to(jre_dir).as_posix()
+        if rel == 'lib/server/libjvm.so' and 'libc++_shared.so' not in needed:
+            raise RuntimeError('libjvm.so must link against the shared Android C++ runtime')
         elf_reports[rel] = {
             'sha256': digest(so_file),
             'bytes': so_file.stat().st_size,

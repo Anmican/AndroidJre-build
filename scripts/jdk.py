@@ -1,4 +1,4 @@
-"""Version metadata shared by the build, upstream checker and CI."""
+"""Version metadata shared by the build and CI."""
 import json
 from pathlib import Path
 import re

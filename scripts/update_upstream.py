@@ -4,15 +4,10 @@ import argparse
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import urllib.request
-
-if __package__:
-    from .jdk import LOCK_PATH, load_lock, major_version
-else:
-    from jdk import LOCK_PATH, load_lock, major_version
-
 
 def fetch_json(url: str):
     req = urllib.request.Request(url, headers={'User-Agent': 'AndroidJre-build-updater'})
@@ -80,14 +75,17 @@ def emit_github_output(values: dict[str, str]):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('lock_path', type=Path, help='Path to the target branch sources.lock.json')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true', help='Only check whether an update exists')
     mode.add_argument('--update', action='store_true', help='Update sources.lock.json if newer')
     args = parser.parse_args()
 
-    lock = load_lock()
-    major = major_version(lock)
-    repo = lock['sources']['openjdk']['repo']
+    lock = json.loads(args.lock_path.read_text(encoding='utf-8'))
+    major = int(lock['jdk_version'].partition('.')[0])
+    repo = f'openjdk/jdk{major}u'
+    if lock['sources']['openjdk']['repo'] != repo:
+        raise ValueError(f'Expected {repo} in {args.lock_path}')
     assets = fetch_json(
         f'https://api.adoptium.net/v3/assets/latest/{major}/hotspot'
         '?os=linux&architecture=x64&image_type=jdk'
@@ -127,7 +125,7 @@ def main():
         'commit': commit,
         'sha256': sha256,
     }
-    LOCK_PATH.write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
+    args.lock_path.write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
     print(f'Updated sources.lock.json to {tag} ({sha256[:12]}...)')
     emit_github_output({'updated': 'true', 'jdk_version': jdk_version, 'temurin_release': release_name, 'openjdk_tag': tag})
 

@@ -11,23 +11,36 @@ permissions:
 
 jobs:
   check:
-    if: github.ref_type == 'branch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [jre21, jre25]
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.branch }}
+          path: target
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Check latest Eclipse Temurin release
         id: upstream
-        run: python scripts/update_upstream.py --update
+        run: python tools/scripts/update_upstream.py target/sources.lock.json --update
       - name: Open PR when sources.lock.json updated
         if: steps.upstream.outputs.updated == 'true'
         uses: peter-evans/create-pull-request@v8
         with:
+          path: target
+          add-paths: sources.lock.json
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore: update OpenJDK to ${{ steps.upstream.outputs.openjdk_tag }}"
-          base: ${{ github.ref_name }}
+          base: ${{ matrix.branch }}
           branch: "chore/update-jdk-${{ steps.upstream.outputs.jdk_version }}"
           delete-branch: true
           title: "chore: update OpenJDK to ${{ steps.upstream.outputs.openjdk_tag }}"

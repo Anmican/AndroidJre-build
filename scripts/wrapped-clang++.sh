@@ -29,4 +29,13 @@ if [[ "$is_compile_only" -eq 0 ]]; then
   args+=(-nostdlib++ -lc++_shared)
 fi
 
-exec "${ANDROID_REAL_CXX:?ANDROID_REAL_CXX is not set}" -Wno-unknown-warning-option "${args[@]}"
+# Cache object compilation only, after filtering unsupported GCC flags.
+compiler=("${ANDROID_REAL_CXX:?ANDROID_REAL_CXX is not set}")
+for arg in "${args[@]}"; do
+  if [[ "$arg" == -c ]] && command -v ccache >/dev/null; then
+    compiler=(ccache "${compiler[@]}")
+    break
+  fi
+done
+
+exec "${compiler[@]}" -Wno-unknown-warning-option "${args[@]}"

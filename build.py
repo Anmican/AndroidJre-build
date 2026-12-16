@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch locked sources, cross-compile, audit and package Android arm64 JRE 25."""
+"""Fetch locked sources, cross-compile, audit and package Android arm64 JRE."""
 import argparse
 import hashlib
 import json
@@ -15,12 +15,13 @@ import tarfile
 import tempfile
 import urllib.request
 
+from scripts.jdk import LOCK_PATH, artifact_name, load_lock, major_version
+
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.cache'
 BUILD = ROOT / 'build'
 SOURCES = BUILD / 'src'
 DIST = ROOT / 'dist'
-LOCK_PATH = ROOT / 'sources.lock.json'
 PATCHES_DIR = ROOT / 'patches'
 
 SYSTEM_ALLOWED_NEEDED = {
@@ -432,7 +433,7 @@ def assemble_jre(
     if not (jdk_image / 'jmods').is_dir():
         raise RuntimeError(f'Missing jmods directory: {jdk_image / "jmods"}')
 
-    jre_dir = BUILD / 'jre25-android-arm64'
+    jre_dir = BUILD / 'jre'
     if jre_dir.exists():
         remove_tree(jre_dir, BUILD)
 
@@ -545,29 +546,8 @@ def parse_class_method_names(data: bytes) -> set[str]:
     return names
 
 
-def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
-    for rel in REQUIRED_JRE_FILES:
-        file_path = jre_dir / rel
-        if not file_path.is_file() or file_path.stat().st_size == 0:
-            raise RuntimeError(f'Required JRE file missing or empty: {rel}')
-
-    if list(jre_dir.rglob('*.ttf')) or list(jre_dir.rglob('*.ttc')):
-        raise RuntimeError('Unexpected bundled font file found in JRE output')
-
-    release_fields = parse_release(jre_dir / 'release')
-    java_ver = release_fields.get('JAVA_VERSION', '')
-    if not java_ver.startswith('25'):
-        raise RuntimeError(f'Unexpected JAVA_VERSION in release: {java_ver}')
-    if release_fields.get('OS_ARCH') != 'aarch64':
-        raise RuntimeError(f'Unexpected OS_ARCH in release: {release_fields.get("OS_ARCH")}')
-    if release_fields.get('OS_NAME') != 'Linux':
-        raise RuntimeError(f'Unexpected OS_NAME in release: {release_fields.get("OS_NAME")}')
-
-    present_modules = set(release_fields.get('MODULES', '').split())
-    missing_modules = sorted(set(lock['modules']) - present_modules)
-    if missing_modules:
-        raise RuntimeError(f'Missing modules in release: {missing_modules}')
-
+def audit_runtime_features(jre_dir: Path, build_jdk: Path, toolchain_bin: Path):
+    """Check the JLI generation and native patches used by this branch."""
     # Confirm DirectMethodHandle$Holder has pre-generated invoke* methods (FFM / MethodHandle).
     # Extract via build JDK's jimage and parse bytecode directly so we keep lib/jrt-fs.jar excluded.
     jimage = build_jdk / 'bin' / 'jimage'
@@ -593,8 +573,6 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
     if b'statx' in libjava_bytes:
         raise RuntimeError('lib/libjava.so still contains statx reference!')
 
-    toolchain_bin = ndk / 'toolchains' / 'llvm' / 'prebuilt' / host_tag() / 'bin'
-    readelf = toolchain_bin / 'llvm-readelf'
     nm = toolchain_bin / 'llvm-nm'
 
     # Confirm libsyslookup.so exports Bionic-missing FFM POSIX/GNU symbols (e.g. for oshi-core-ffm).
@@ -606,6 +584,35 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
     missing_utmpx = {'setutxent', 'getutxent', 'endutxent'} - syslookup_syms
     if missing_utmpx:
         raise RuntimeError(f'lib/libsyslookup.so missing exported utmpx stubs: {sorted(missing_utmpx)}')
+
+
+def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
+    for rel in REQUIRED_JRE_FILES:
+        file_path = jre_dir / rel
+        if not file_path.is_file() or file_path.stat().st_size == 0:
+            raise RuntimeError(f'Required JRE file missing or empty: {rel}')
+
+    if list(jre_dir.rglob('*.ttf')) or list(jre_dir.rglob('*.ttc')):
+        raise RuntimeError('Unexpected bundled font file found in JRE output')
+
+    release_fields = parse_release(jre_dir / 'release')
+    java_ver = release_fields.get('JAVA_VERSION', '')
+    if java_ver.partition('.')[0] != str(major_version(lock)):
+        raise RuntimeError(f'Unexpected JAVA_VERSION in release: {java_ver}')
+    if release_fields.get('OS_ARCH') != 'aarch64':
+        raise RuntimeError(f'Unexpected OS_ARCH in release: {release_fields.get("OS_ARCH")}')
+    if release_fields.get('OS_NAME') != 'Linux':
+        raise RuntimeError(f'Unexpected OS_NAME in release: {release_fields.get("OS_NAME")}')
+
+    present_modules = set(release_fields.get('MODULES', '').split())
+    missing_modules = sorted(set(lock['modules']) - present_modules)
+    if missing_modules:
+        raise RuntimeError(f'Missing modules in release: {missing_modules}')
+
+    toolchain_bin = ndk / 'toolchains' / 'llvm' / 'prebuilt' / host_tag() / 'bin'
+    audit_runtime_features(jre_dir, build_jdk, toolchain_bin)
+    readelf = toolchain_bin / 'llvm-readelf'
+
     so_files = sorted(jre_dir.rglob('*.so'))
     internal_sonames = {p.name for p in so_files}
     allowed_needed = SYSTEM_ALLOWED_NEEDED | internal_sonames
@@ -642,10 +649,10 @@ def audit_jre(ndk: Path, jre_dir: Path, build_jdk: Path, lock: dict) -> dict:
     }
 
 
-def package_jre(jre_dir: Path, manifest: dict):
+def package_jre(jre_dir: Path, manifest: dict, name: str):
     DIST.mkdir(parents=True, exist_ok=True)
-    tar_path = BUILD / 'jre25-android-arm64.tar'
-    zst_path = DIST / 'jre25-android-arm64.tar.zst'
+    tar_path = BUILD / 'jre.tar'
+    zst_path = DIST / f'{name}.tar.zst'
     tar_path.unlink(missing_ok=True)
     zst_path.unlink(missing_ok=True)
 
@@ -688,8 +695,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ndk', help='Path to Android NDK (defaults to ANDROID_NDK_HOME or ANDROID_HOME)')
     parser.add_argument('--sdk', help='Path to Android SDK (for CMake/Ninja)')
-    parser.add_argument('--boot-jdk', help='Path to host JDK 25 (defaults to JAVA_HOME)')
-    parser.add_argument('--build-jdk', help='Path to host build JDK 25 (defaults to --boot-jdk)')
+    parser.add_argument('--boot-jdk', help='Path to host JDK (defaults to JAVA_HOME)')
+    parser.add_argument('--build-jdk', help='Path to host build JDK (defaults to --boot-jdk)')
     parser.add_argument('--jobs', type=int, default=os.cpu_count() or 4, help='Parallel compile jobs')
     parser.add_argument('--fetch-only', action='store_true', help='Only download and verify locked sources')
     parser.add_argument('--populate-lock-sha', action='store_true', help='Compute missing sha256 into sources.lock.json')
@@ -697,7 +704,7 @@ def main():
     parser.add_argument('--skip-fetch', action='store_true', help='Reuse already extracted sources in build/src')
     args = parser.parse_args()
 
-    lock = json.loads(LOCK_PATH.read_text(encoding='utf-8'))
+    lock = load_lock()
 
     if not args.skip_fetch:
         updated = fetch(lock, populate_missing_sha=args.populate_lock_sha)
@@ -726,7 +733,7 @@ def main():
     jdk_build_dir = build_openjdk(ndk, boot_jdk, build_jdk, ft_prefix, lock, args.jobs)
     jre_dir = assemble_jre(ndk, jdk_build_dir, build_jdk, ft_prefix, lock)
     manifest = audit_jre(ndk, jre_dir, build_jdk, lock)
-    package_jre(jre_dir, manifest)
+    package_jre(jre_dir, manifest, artifact_name(lock))
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-name: Check Upstream JDK 25
+name: Check Upstream JDK
 
 on:
   schedule:
@@ -11,13 +11,14 @@ permissions:
 
 jobs:
   check:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Check latest Eclipse Temurin 25 release
+      - name: Check latest Eclipse Temurin release
         id: upstream
         run: python scripts/update_upstream.py --update
       - name: Open PR when sources.lock.json updated
@@ -25,14 +26,15 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: update jdk25u to ${{ steps.upstream.outputs.openjdk_tag }}"
+          commit-message: "chore: update OpenJDK to ${{ steps.upstream.outputs.openjdk_tag }}"
+          base: ${{ github.ref_name }}
           branch: "chore/update-jdk-${{ steps.upstream.outputs.jdk_version }}"
           delete-branch: true
-          title: "chore: update OpenJDK 25 to ${{ steps.upstream.outputs.openjdk_tag }}"
+          title: "chore: update OpenJDK to ${{ steps.upstream.outputs.openjdk_tag }}"
           body: |
-            Detected a new Eclipse Temurin 25 LTS release: `${{ steps.upstream.outputs.temurin_release }}`.
+            Detected a new Eclipse Temurin LTS release: `${{ steps.upstream.outputs.temurin_release }}`.
 
-            - Upstream source tag: `openjdk/jdk25u` `${{ steps.upstream.outputs.openjdk_tag }}`
+            - Upstream source tag: `${{ steps.upstream.outputs.openjdk_tag }}`
             - Updated `sources.lock.json` (`jdk_version`, `temurin_release`, `commit`, `sha256`)
 
-            Please check that the `Android JRE 25` CI workflow passes cleanly before merging and tagging a new release.
+            Please check that the `Android JRE` CI workflow passes cleanly before merging and tagging a new release.

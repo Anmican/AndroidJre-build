@@ -11,11 +11,36 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  lookup:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
     outputs:
-      artifact: ${{ steps.lock.outputs.artifact }}
+      name: ${{ steps.lookup.outputs.name }}
+      run_id: ${{ steps.lookup.outputs.run_id }}
+      artifact_id: ${{ steps.lookup.outputs.artifact_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate tag and find matching branch build
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/find_release_build.py
+
+  build:
+    needs: lookup
+    if: >-
+      !cancelled() && (needs.lookup.result == 'skipped' ||
+      (needs.lookup.result == 'success' && !needs.lookup.outputs.artifact_id))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -24,15 +49,6 @@ jobs:
       - name: Read build metadata
         id: lock
         run: python scripts/jdk.py >> "$GITHUB_OUTPUT"
-      - name: Verify release tag version
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          VERSION: ${{ steps.lock.outputs.version }}
-        run: |
-          [[ "$GITHUB_REF_NAME" == "$VERSION-android."?* ]] || {
-            echo "Expected a tag starting with $VERSION-android."
-            exit 1
-          }
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
@@ -49,10 +65,12 @@ jobs:
             libxtst-dev libxt-dev libfontconfig1-dev libasound2-dev
           sdkmanager "ndk;$NDK_VERSION" "cmake;3.22.1"
       - uses: actions/cache@v6
+        if: github.ref_type != 'tag'
         with:
           path: .cache
           key: sources-${{ runner.os }}-${{ hashFiles('sources.lock.json') }}
       - name: Set up ccache
+        if: github.ref_type != 'tag'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ steps.lock.outputs.artifact }}-ndk-${{ steps.lock.outputs.ndk }}
@@ -62,12 +80,16 @@ jobs:
           NDK_VERSION: ${{ steps.lock.outputs.ndk }}
           CCACHE_COMPILERCHECK: content
         run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            export CCACHE_DISABLE=1
+          fi
           python build.py \
             --ndk "$ANDROID_HOME/ndk/$NDK_VERSION" \
             --sdk "$ANDROID_HOME" \
             --boot-jdk "$JAVA_HOME" \
             --build-jdk "$JAVA_HOME"
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
           name: ${{ steps.lock.outputs.artifact }}
           if-no-files-found: error
@@ -77,20 +99,36 @@ jobs:
             dist/SHA256SUMS
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [lookup, build]
+    if: >-
+      !cancelled() && needs.lookup.result == 'success' &&
+      (needs.build.result == 'success' ||
+      (needs.build.result == 'skipped' && needs.lookup.outputs.artifact_id))
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     permissions:
+      actions: read
       contents: write
+    env:
+      PACKAGE: ${{ needs.lookup.outputs.name }}.tar.zst
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.build.outputs.artifact }}
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.lookup.outputs.run_id || github.run_id }}
+          artifact-ids: ${{ needs.lookup.outputs.artifact_id || needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
           path: release
+      - name: Verify package and manifest checksums
+        working-directory: release
+        run: sha256sum "$PACKAGE" manifest.json | diff -u SHA256SUMS -
       - name: Publish GitHub Release
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" release/* --verify-tag --title "JRE ${RELEASE_TAG%%.*} · $RELEASE_TAG" --generate-notes
+          gh release create "$RELEASE_TAG" "$PACKAGE" manifest.json SHA256SUMS \
+            --verify-tag --title "JRE ${RELEASE_TAG%%.*} · $RELEASE_TAG" --generate-notes

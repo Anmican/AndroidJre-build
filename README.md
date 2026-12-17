@@ -46,7 +46,13 @@ OpenJDK 25 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
 
 [查看 JRE 25 的全部发布版本](https://github.com/Anmican/AndroidJre-build/releases?q=tag%3A25)
 
-[构建工作流](.github/workflows/build.yml) 在推送到 `jre25` 或向该分支提交 PR 时构建并审计产物。推送 `25.*-android.*` 标签时，工作流校验标签前缀与锁文件中的 `jdk_version` 一致后发布 GitHub Release。
+[构建工作流](.github/workflows/build.yml) 在推送到 `jre25` 或向该分支提交 PR 时编译、审计并上传产物。默认以 Git 提交时间设置 `SOURCE_DATE_EPOCH`，也可在本地显式指定。
+
+推送 `25.*-android.*` 标签时，版本号必须与 [sources.lock.json](sources.lock.json) 一致。发布流程只复用 `jre25` 分支上同一提交的成功推送构建，发布前校验压缩包和清单的 SHA-256。
+
+- 若分支构建仍在排队或运行，发布任务会等待。查询和等待合计限时 20 分钟。
+- 若 60 秒内未找到构建、构建被取消，或产物缺失、过期，则从标签重新构建，跳过源码缓存并禁用 `ccache`。
+- 若分支构建失败、查询超时或校验失败，则停止发布。
 
 ## 本地构建与验证
 

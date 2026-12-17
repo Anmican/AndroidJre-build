@@ -367,13 +367,14 @@ def build_openjdk(
     if not cacerts.is_file():
         raise RuntimeError(f'Missing cacerts in boot JDK: {cacerts}')
 
+    use_ccache = not os.environ.get('CCACHE_DISABLE') and shutil.which('ccache')
     configure_args = [
         'bash',
         str(SOURCES / 'openjdk' / 'configure'),
         f'--openjdk-target={target}',
         '--build=x86_64-unknown-linux-gnu',
         '--with-toolchain-type=clang',
-        '--enable-ccache' if shutil.which('ccache') else '--disable-ccache',
+        '--enable-ccache' if use_ccache else '--disable-ccache',
         f'--with-devkit={toolchain_root}',
         f'--with-sysroot={sysroot}',
         f'--with-boot-jdk={boot_jdk}',
@@ -726,6 +727,12 @@ def main():
         raise RuntimeError('Specify --boot-jdk or set JAVA_HOME')
     boot_jdk = Path(boot_jdk_raw).resolve()
     build_jdk = Path(args.build_jdk).resolve() if args.build_jdk else boot_jdk
+
+    # OpenJDK derives HOTSPOT_BUILD_TIME from SOURCE_DATE_EPOCH.
+    if 'SOURCE_DATE_EPOCH' not in os.environ and (ROOT / '.git').exists():
+        os.environ['SOURCE_DATE_EPOCH'] = subprocess.check_output(
+            ['git', 'log', '-1', '--format=%ct'], cwd=ROOT, text=True,
+        ).strip()
 
     ft_prefix = build_freetype(ndk, sdk, int(lock['api']), args.jobs)
     jdk_build_dir = build_openjdk(ndk, boot_jdk, build_jdk, ft_prefix, lock, args.jobs)

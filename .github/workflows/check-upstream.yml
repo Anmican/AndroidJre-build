@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [jre21, jre25]
+        branch: [jre17, jre21, jre25]
     steps:
       - uses: actions/checkout@v7
         with:

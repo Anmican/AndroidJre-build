@@ -1,7 +1,7 @@
 diff --git a/make/modules/java.desktop/Lib.gmk b/make/modules/java.desktop/Lib.gmk
 --- a/make/modules/java.desktop/Lib.gmk
 +++ b/make/modules/java.desktop/Lib.gmk
-@@ -76,7 +76,7 @@
+@@ -76,7 +76,7 @@ ifeq ($(call isTargetOs, aix), false)
  
    $(BUILD_LIBJSOUND): $(call FindLib, java.base, java)
  
@@ -13,7 +13,7 @@ diff --git a/make/modules/java.desktop/Lib.gmk b/make/modules/java.desktop/Lib.g
 diff --git a/make/modules/java.desktop/lib/Awt2dLibraries.gmk b/make/modules/java.desktop/lib/Awt2dLibraries.gmk
 --- a/make/modules/java.desktop/lib/Awt2dLibraries.gmk
 +++ b/make/modules/java.desktop/lib/Awt2dLibraries.gmk
-@@ -567,13 +567,13 @@
+@@ -558,13 +558,13 @@ $(eval $(call SetupJdkLibrary, BUILD_LIBFONTMANAGER, \
      LDFLAGS_unix := -L$(INSTALL_LIBRARIES_HERE), \
      LDFLAGS_aix := -Wl$(COMMA)-berok, \
      LIBS := $(BUILD_LIBFONTMANAGER_FONTLIB), \
@@ -29,7 +29,7 @@ diff --git a/make/modules/java.desktop/lib/Awt2dLibraries.gmk b/make/modules/jav
  
  ifeq ($(call isTargetOs, macosx), true)
    $(BUILD_LIBFONTMANAGER): $(call FindLib, $(MODULE), awt_lwawt)
-@@ -821,7 +821,7 @@
+@@ -788,7 +788,7 @@ ifeq ($(ENABLE_HEADLESS_ONLY), false)
        LIBS_aix := -liconv, \
    ))
  
@@ -49,7 +49,7 @@ diff --git a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c b/src/jav
  #include "gdefs.h"
  
  #include <sys/param.h>
-@@ -98,6 +99,32 @@
+@@ -98,6 +99,32 @@ JNIEXPORT jboolean JNICALL AWTIsHeadless() {
    #define HEADLESS_PATH "/libawt_headless.so"
  #endif
  
@@ -82,7 +82,7 @@ diff --git a/src/java.desktop/unix/native/libawt/awt/awt_LoadLibrary.c b/src/jav
  jint
  AWT_OnLoad(JavaVM *vm, void *reserved)
  {
-@@ -119,7 +146,10 @@
+@@ -121,7 +148,10 @@ AWT_OnLoad(JavaVM *vm, void *reserved)
  #ifndef STATIC_BUILD
      /* Get address of this library and the directory containing it. */
      dladdr((void *)AWT_OnLoad, &dlinfo);

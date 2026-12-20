@@ -1,10 +1,10 @@
 # Third-Party Licenses & Source Disclosures
 
-`AndroidJre-build` builds and packages an Android `arm64-v8a` Java 21 runtime from locked upstream source archives.
+`AndroidJre-build` builds and packages an Android `arm64-v8a` Java 17 runtime from locked upstream source archives.
 
 ## Components
 
-1. **OpenJDK (`openjdk/jdk21u`)**
+1. **OpenJDK (`openjdk/jdk17u`)**
    - License: GNU General Public License, version 2, with the Classpath Exception (`GPLv2+CE`).
    - Modifications: Modular Android/Bionic compatibility patches in `patches/0001-*.patch` through `patches/0007-*.patch` and headless AWT stub in `stub/awt_xawt_stub.c`.
    - Upstream Android patch provenance: Derived from `FCL-Team/Android-OpenJDK-Build` (`Build_JRE_25`), which originates from `PojavLauncherTeam/android-openjdk-build-multiarch` (also referenced by `AngelAuraMC/angelauramc-openjdk-build`), together with the `statx` Android workaround aligned with `termux/termux-packages#24652`.

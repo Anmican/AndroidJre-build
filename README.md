@@ -1,6 +1,6 @@
-# AndroidJre-build · JRE 21
+# AndroidJre-build · JRE 17
 
-从 OpenJDK 21 源码交叉编译并打包适用于 Android 10（API 29）及以上版本的 ARM64 Java 运行时。源码提交和 SHA-256 校验值见 [sources.lock.json](sources.lock.json)。
+从 OpenJDK 17 源码交叉编译并打包适用于 Android 10（API 29）及以上版本的 ARM64 Java 运行时。源码提交和 SHA-256 校验值见 [sources.lock.json](sources.lock.json)。
 
 ## 产物与版本
 
@@ -8,18 +8,18 @@
 | --- | --- |
 | 目标架构 | `arm64-v8a`（`aarch64-linux-android`） |
 | Android NDK / API | NDK `28.2.13676358`（r28c，默认 16 KiB ELF 页对齐），API `29` |
-| JDK 上游源码 | `openjdk/jdk21u`（当前锁定见 [sources.lock.json](sources.lock.json)，起始 `jdk-21.0.13.1-ga`） |
-| Boot / Build JDK 与 `cacerts` | 同版本 Eclipse Temurin 21（由 CI 中 `actions/setup-java` 拉取，不自编宿主机 JDK） |
+| JDK 上游源码 | `openjdk/jdk17u`（当前锁定见 [sources.lock.json](sources.lock.json)，起始 `jdk-17.0.21.1-ga`） |
+| Boot / Build JDK 与 `cacerts` | 同版本 Eclipse Temurin 17（由 CI 中 `actions/setup-java` 拉取，不自编宿主机 JDK） |
 | FreeType | `freetype/freetype` `VER-2-15-0`（修复 2.14.3 漏洞；极简纯 C CMake 构建，不拉取 zlib/png/harfbuzz/bzip2/brotli） |
 | CUPS | `openprinting/cups` `v2.4.21`（仅编译期使用头文件，运行时不链接 `libcups.so`） |
 | CI 运行环境 | `ubuntu-26.04` |
-| 发布产物 | `jre21-android-arm64.tar.zst`（`zstd --ultra -22 --long=27`）+ `manifest.json` + `SHA256SUMS` |
+| 发布产物 | `jre17-android-arm64.tar.zst`（`zstd --ultra -22 --long=27`）+ `manifest.json` + `SHA256SUMS` |
 
 ---
 
 ## 补丁来源与模块化拆分
 
-OpenJDK 21 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/README.md)，按功能拆分为 7 个顺序编号文件（`0001` → `0007`）：
+OpenJDK 17 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/README.md)，按功能拆分为 7 个顺序编号文件（`0001` → `0007`）：
 
 - **上游来源声明**：主体补丁借鉴整理自 **[FCL-Team/Android-OpenJDK-Build](https://github.com/FCL-Team/Android-OpenJDK-Build)**（`Build_JRE_25` 分支）；禁用 Android `statx()` 探测的修复同时参考了 **[termux/termux-packages#24652](https://github.com/termux/termux-packages/pull/24652)**。
 - **本仓库针对性整理**：删除了全部 32 位 `arm` / `x86` 补丁，以及 API 29 Bionic 已原生提供的 `ifaddrs` / `getgrgid_r` / `getgrnam_r` / `nl_langinfo` / `posix_spawn` 兼容桩；再按“构建系统、HotSpot、JLI、NIO statx、网络 DNS/IPv6、Headless AWT、Serviceability Agent”拆分为 7 个独立补丁文件，详细说明见 [patches/README.md](patches/README.md)。
@@ -31,7 +31,7 @@ OpenJDK 21 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
 - `.cache/`：**只存放下载并校验过 SHA-256 的原始 `.tar.gz` 压缩包**（便于 CI 按 `sources.lock.json` 缓存，调整补丁不会让下载缓存失效）。
 - `build/src/`：解压后的源码工作树与打好补丁的目录。
 - `build/`：FreeType 编译输出、OpenJDK 编译中间产物与组装中的 JRE。
-- `dist/`：最终生成的 `jre21-android-arm64.tar.zst`、`manifest.json` 与 `SHA256SUMS`。
+- `dist/`：最终生成的 `jre17-android-arm64.tar.zst`、`manifest.json` 与 `SHA256SUMS`。
 
 ---
 
@@ -44,11 +44,11 @@ OpenJDK 21 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
 
 ## 发布
 
-[查看 JRE 21 的全部发布版本](https://github.com/Anmican/AndroidJre-build/releases?q=tag%3A21)
+[查看 JRE 17 的全部发布版本](https://github.com/Anmican/AndroidJre-build/releases?q=tag%3A17)
 
-[构建工作流](.github/workflows/build.yml) 在推送到 `jre21` 或向该分支提交 PR 时编译、审计并上传产物。默认以 Git 提交时间设置 `SOURCE_DATE_EPOCH`，也可在本地显式指定。
+[构建工作流](.github/workflows/build.yml) 在推送到 `jre17` 或向该分支提交 PR 时编译、审计并上传产物。默认以 Git 提交时间设置 `SOURCE_DATE_EPOCH`，也可在本地显式指定。
 
-推送 `21.*-android.*` 标签时，版本号必须与 [sources.lock.json](sources.lock.json) 一致。发布流程只复用 `jre21` 分支上同一提交的成功推送构建，发布前校验压缩包和清单的 SHA-256。
+推送 `17.*-android.*` 标签时，版本号必须与 [sources.lock.json](sources.lock.json) 一致。发布流程只复用 `jre17` 分支上同一提交的成功推送构建，发布前校验压缩包和清单的 SHA-256。
 
 - 若分支构建仍在排队或运行，发布任务会等待。查询和等待合计限时 20 分钟。
 - 若 60 秒内未找到构建、构建被取消，或产物缺失、过期，则从标签重新构建，跳过源码缓存并禁用 `ccache`。
@@ -56,7 +56,7 @@ OpenJDK 21 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/
 
 ## 本地构建与验证
 
-- 完整交叉编译需在 **Linux x86_64** 宿主机执行（依赖 OpenJDK `configure` / `make`、宿主 Clang/Clang++ 和 LLD、X11/fontconfig 编译期头文件、`zstd` 与 JDK 21）。
+- 完整交叉编译需在 **Linux x86_64** 宿主机执行（依赖 OpenJDK `configure` / `make`、宿主 Clang/Clang++ 和 LLD、X11/fontconfig 编译期头文件、`zstd` 与 JDK 17）。
 - Android 目标使用 NDK 自带的 Clang。若已安装 `ccache`，构建脚本会启用 OpenJDK 的编译缓存。
 - 在 Windows / Linux 均可先执行源码拉取校验与补丁检查：
 
@@ -74,7 +74,7 @@ Linux 完整构建命令：
 python build.py \
   --ndk /path/to/android-sdk/ndk/28.2.13676358 \
   --sdk /path/to/android-sdk \
-  --boot-jdk /path/to/temurin-21-jdk
+  --boot-jdk /path/to/temurin-17-jdk
 ```
 
 ## 审计门禁

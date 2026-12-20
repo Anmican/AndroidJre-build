@@ -1,6 +1,6 @@
 {
-  "jdk_version": "21.0.13.1",
-  "temurin_release": "jdk-21.0.13.1+2",
+  "jdk_version": "17.0.21.1",
+  "temurin_release": "jdk-17.0.21.1+2",
   "abi": "arm64-v8a",
   "target": "aarch64-linux-android",
   "api": 29,
@@ -52,10 +52,10 @@
   ],
   "sources": {
     "openjdk": {
-      "repo": "openjdk/jdk21u",
-      "ref": "jdk-21.0.13.1-ga",
-      "commit": "7a7090bd432d6e8b4e6106593957513a84e7add4",
-      "sha256": "dbf6f19f3601b469d68438ed215bcc629dd75d40e068c48f602109512e46d307"
+      "repo": "openjdk/jdk17u",
+      "ref": "jdk-17.0.21.1-ga",
+      "commit": "10ebaa9a96d18973cfd08ec6828965886945f14f",
+      "sha256": "bf6ebb8d0cbd0b4b98c5296200cc3a61d773b3058e634ce7de64ef60dca529b1"
     },
     "freetype": {
       "repo": "freetype/freetype",

@@ -1,7 +1,7 @@
 diff --git a/make/autoconf/flags-cflags.m4 b/make/autoconf/flags-cflags.m4
 --- a/make/autoconf/flags-cflags.m4
 +++ b/make/autoconf/flags-cflags.m4
-@@ -491,7 +491,7 @@
+@@ -420,7 +420,7 @@ AC_DEFUN([FLAGS_SETUP_CFLAGS_HELPER],
    #### OS DEFINES, these should be independent on toolchain
    if test "x$OPENJDK_TARGET_OS" = xlinux; then
      CFLAGS_OS_DEF_JVM="-DLINUX -D_FILE_OFFSET_BITS=64"
@@ -13,7 +13,7 @@ diff --git a/make/autoconf/flags-cflags.m4 b/make/autoconf/flags-cflags.m4
 diff --git a/make/autoconf/libraries.m4 b/make/autoconf/libraries.m4
 --- a/make/autoconf/libraries.m4
 +++ b/make/autoconf/libraries.m4
-@@ -74,12 +74,7 @@
+@@ -74,12 +74,7 @@ AC_DEFUN_ONCE([LIB_DETERMINE_DEPENDENCIES],
      NEEDS_LIB_FREETYPE=true
    fi
  
@@ -26,11 +26,11 @@ diff --git a/make/autoconf/libraries.m4 b/make/autoconf/libraries.m4
 +  NEEDS_LIB_ALSA=false
  
    # Check if ffi is needed
-   if HOTSPOT_CHECK_JVM_VARIANT(zero) || test "x$ENABLE_FALLBACK_LINKER" = "xtrue"; then
+   if HOTSPOT_CHECK_JVM_VARIANT(zero); then
 diff --git a/make/autoconf/platform.m4 b/make/autoconf/platform.m4
 --- a/make/autoconf/platform.m4
 +++ b/make/autoconf/platform.m4
-@@ -202,6 +202,10 @@
+@@ -196,6 +196,10 @@ AC_DEFUN([PLATFORM_EXTRACT_VARS_FROM_OS],
        VAR_OS=linux
        VAR_OS_TYPE=unix
        ;;
@@ -56,10 +56,21 @@ diff --git a/make/conf/branding.conf b/make/conf/branding.conf
 diff --git a/make/hotspot/lib/JvmMapfile.gmk b/make/hotspot/lib/JvmMapfile.gmk
 --- a/make/hotspot/lib/JvmMapfile.gmk
 +++ b/make/hotspot/lib/JvmMapfile.gmk
-@@ -55,4 +55,5 @@
+@@ -53,7 +53,7 @@ endif
+ # platform dependent.
+ 
  ifeq ($(call isTargetOs, linux), true)
--  DUMP_SYMBOLS_CMD := $(NM) $(NMFLAGS) --defined-only *$(OBJ_SUFFIX)
-+  # Local vtables cannot be exported by the Android linker.
-+  DUMP_SYMBOLS_CMD := $(NM) $(NMFLAGS) --defined-only --extern-only *$(OBJ_SUFFIX)
+-  DUMP_SYMBOLS_CMD := $(NM) --defined-only *.o
++  DUMP_SYMBOLS_CMD := $(NM) --defined-only --extern-only *.o
    ifneq ($(FILTER_SYMBOLS_PATTERN), )
      FILTER_SYMBOLS_PATTERN := $(FILTER_SYMBOLS_PATTERN)|
+   endif
+diff --git a/make/data/hotspot-symbols/symbols-linux b/make/data/hotspot-symbols/symbols-linux
+index bbb0d35..b0d802f 100644
+--- a/make/data/hotspot-symbols/symbols-linux
++++ b/make/data/hotspot-symbols/symbols-linux
+@@ -25,4 +25,3 @@ JVM_handle_linux_signal
+ JVM_IsUseContainerSupport
+ numa_error
+ numa_warn
+-sysThreadAvailableStackWithSlack

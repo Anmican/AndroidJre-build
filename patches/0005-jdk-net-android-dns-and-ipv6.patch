@@ -1,21 +1,19 @@
 diff --git a/src/java.base/unix/classes/sun/net/dns/ResolverConfigurationImpl.java b/src/java.base/unix/classes/sun/net/dns/ResolverConfigurationImpl.java
 --- a/src/java.base/unix/classes/sun/net/dns/ResolverConfigurationImpl.java
 +++ b/src/java.base/unix/classes/sun/net/dns/ResolverConfigurationImpl.java
-@@ -63,8 +63,9 @@
-         ArrayList<String> ll = new ArrayList<>();
+@@ -64,7 +64,7 @@ public class ResolverConfigurationImpl
  
          try {
-+            String resolvPath = System.getProperty("ext.net.resolvPath", "/etc/resolv.conf");
              BufferedReader in =
 -                new BufferedReader(new FileReader("/etc/resolv.conf"));
-+                new BufferedReader(new FileReader(resolvPath));
++                new BufferedReader(new FileReader(System.getProperty("ext.net.resolvPath", "/etc/resolv.conf")));
              String line;
              while ((line = in.readLine()) != null) {
                  int maxvalues = maxperkeyword;
 diff --git a/src/java.base/unix/native/libnet/net_util_md.c b/src/java.base/unix/native/libnet/net_util_md.c
 --- a/src/java.base/unix/native/libnet/net_util_md.c
 +++ b/src/java.base/unix/native/libnet/net_util_md.c
-@@ -115,6 +115,7 @@
+@@ -129,6 +129,7 @@ jint  IPv6_supported()
      SOCKETADDRESS sa;
      socklen_t sa_len = sizeof(SOCKETADDRESS);
  
@@ -23,7 +21,7 @@ diff --git a/src/java.base/unix/native/libnet/net_util_md.c b/src/java.base/unix
      fd = socket(AF_INET6, SOCK_STREAM, 0) ;
      if (fd < 0) {
          /*
-@@ -145,6 +146,7 @@
+@@ -172,6 +173,7 @@ jint  IPv6_supported()
          }
      }
  #endif
@@ -34,7 +32,7 @@ diff --git a/src/java.base/unix/native/libnet/net_util_md.c b/src/java.base/unix
 diff --git a/src/java.base/unix/native/libnet/net_util_md.h b/src/java.base/unix/native/libnet/net_util_md.h
 --- a/src/java.base/unix/native/libnet/net_util_md.h
 +++ b/src/java.base/unix/native/libnet/net_util_md.h
-@@ -26,9 +26,12 @@
+@@ -26,6 +26,9 @@
  #ifndef NET_UTILS_MD_H
  #define NET_UTILS_MD_H
  
@@ -44,6 +42,3 @@ diff --git a/src/java.base/unix/native/libnet/net_util_md.h b/src/java.base/unix
  #include <netdb.h>
  #include <poll.h>
  #include <sys/socket.h>
- 
- /************************************************************************
-  * Macros and constants

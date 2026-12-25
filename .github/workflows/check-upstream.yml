@@ -1,6 +1,9 @@
 name: Check Upstream JDK
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
@@ -31,6 +34,8 @@ jobs:
           python-version: '3.12'
       - name: Check latest Eclipse Temurin release
         id: upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python tools/scripts/update_upstream.py target/sources.lock.json --update
       - name: Open PR when sources.lock.json updated
         if: steps.upstream.outputs.updated == 'true'

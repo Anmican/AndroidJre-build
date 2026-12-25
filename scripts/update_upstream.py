@@ -10,7 +10,14 @@ import subprocess
 import urllib.request
 
 def fetch_json(url: str):
-    req = urllib.request.Request(url, headers={'User-Agent': 'AndroidJre-build-updater'})
+    headers = {
+        'User-Agent': 'AndroidJre-build-updater',
+        'Accept': 'application/vnd.github+json',
+    }
+    token = os.environ.get('GITHUB_TOKEN')
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.loads(response.read().decode('utf-8'))
 
@@ -86,15 +93,10 @@ def main():
     repo = f'openjdk/jdk{major}u'
     if lock['sources']['openjdk']['repo'] != repo:
         raise ValueError(f'Expected {repo} in {args.lock_path}')
-    assets = fetch_json(
-        f'https://api.adoptium.net/v3/assets/latest/{major}/hotspot'
-        '?os=linux&architecture=x64&image_type=jdk'
+    latest = fetch_json(
+        f'https://api.github.com/repos/adoptium/temurin{major}-binaries/releases/latest'
     )
-    if not assets:
-        raise RuntimeError(f'Adoptium API returned no JDK {major} assets')
-
-    latest = assets[0]
-    release_name = latest['release_name']
+    release_name = latest['tag_name']
     jdk_version = parse_version_from_release_name(release_name)
     if jdk_version.partition('.')[0] != str(major):
         raise RuntimeError(f'Unexpected release for JDK {major}: {release_name}')

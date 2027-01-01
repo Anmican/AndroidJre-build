@@ -22,7 +22,7 @@
 OpenJDK 25 跑在 Android Bionic 上所需的补丁存放在 [patches/](patches/README.md)，按功能拆分为 8 个顺序编号文件（`0001` → `0008`）：
 
 - **上游来源声明**：主体补丁借鉴整理自 **[FCL-Team/Android-OpenJDK-Build](https://github.com/FCL-Team/Android-OpenJDK-Build)**（`Build_JRE_25` 分支）；禁用 Android `statx()` 探测的修复同时参考了 **[termux/termux-packages#24652](https://github.com/termux/termux-packages/pull/24652)**。
-- **本仓库针对性整理**：删除了全部 32 位 `arm` / `x86` 补丁，以及 API 29 Bionic 已原生提供的 `ifaddrs` / `getgrgid_r` / `getgrnam_r` / `nl_langinfo` / `posix_spawn` 兼容桩；再按“构建系统、HotSpot、JLI、NIO statx、网络 DNS/IPv6、Headless AWT、TinyIconv/Agent、FFM”拆分为 8 个独立补丁文件，详细说明见 [patches/README.md](patches/README.md)。
+- **本仓库针对性整理**：删除了全部 32 位 `arm` / `x86` 补丁，以及 API 29 Bionic 已原生提供的 `ifaddrs` / `getgrgid_r` / `getgrnam_r` / `nl_langinfo` / `posix_spawn` 兼容桩，直接使用 Bionic 的 `iconv`，不再内置 TinyIconv；再按“构建系统、HotSpot、JLI、NIO statx、网络 DNS/IPv6、Headless AWT、禁用 Serviceability Agent、FFM”拆分为 8 个独立补丁文件，详细说明见 [patches/README.md](patches/README.md)。
 
 ---
 

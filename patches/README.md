@@ -24,5 +24,7 @@
 | `0004` | [0004-jdk-nio-disable-statx-on-android.patch](0004-jdk-nio-disable-statx-on-android.patch) | `UnixNativeDispatcher.c` 在 Android 上禁用 `statx` 探测并保留时间属性适配 |
 | `0005` | [0005-jdk-net-android-dns-and-ipv6.patch](0005-jdk-net-android-dns-and-ipv6.patch) | 网络与 DNS 适配（支持 `ext.net.resolvPath` 属性、绕过 `IPv6_supported` 探测异常与 `netinet/in.h` 头文件） |
 | `0006` | [0006-jdk-desktop-headless-android.patch](0006-jdk-desktop-headless-android.patch) | Headless AWT 适配（禁用 `libjsound`/`libsplashscreen`、`libfontmanager` 链接 `libawt_headless`、`/proc/self/maps` 定位库路径） |
-| `0007` | [0007-jdk-tinyiconv-instrument-jdwp-saproc.patch](0007-jdk-tinyiconv-instrument-jdwp-saproc.patch) | 内置轻量 `libtinyiconv` 供 `libjava` / `libinstrument` / `libjdwp` 使用（免除 `libiconv.so` 依赖）及 `libsaproc` 禁用/修补 |
+| `0007` | [0007-jdk-disable-saproc.patch](0007-jdk-disable-saproc.patch) | 跳过未打包的 Serviceability Agent 原生库 |
 | `0008` | [0008-jdk-syslookup-android-utmpx-stubs.patch](0008-jdk-syslookup-android-utmpx-stubs.patch) | 在 `libsyslookup.so` 中导出 `setutxent` / `getutxent` / `endutxent` 空实现桩，解决 Bionic `<utmpx.h>` 仅提供编译期 `__RENAME()` 导致 FFM `Linker.defaultLookup()`（如 `oshi-core-ffm`）在运行期找不到这些符号的问题 |
+
+API 29 可直接使用 Bionic 的 `iconv`，无需内置 TinyIconv。
